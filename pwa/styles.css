@@ -155,7 +155,6 @@ button:hover { filter: brightness(0.98); }
   font-size: 1rem;
 }
 
-.workout-mode-switch,
 .workflow-section-switch {
   display: flex;
   gap: 6px;
@@ -164,19 +163,16 @@ button:hover { filter: brightness(0.98); }
   scrollbar-width: none;
 }
 
-.workout-mode-switch::-webkit-scrollbar,
 .workflow-section-switch::-webkit-scrollbar {
   display: none;
 }
 
-.workout-mode-switch button,
 .workflow-section-switch button {
   flex: 1;
   font-weight: 700;
   white-space: nowrap;
 }
 
-.workout-mode-switch button.active,
 .workflow-section-switch button.active {
   background: var(--primary);
   color: white;
@@ -222,6 +218,43 @@ button:hover { filter: brightness(0.98); }
 
 .section-title-row .workflow-card-heading {
   margin-bottom: 0;
+}
+
+.workout-library-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+
+.workout-library-heading .muted-text {
+  margin: 4px 0 0;
+}
+
+.workout-library-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.workout-back-button {
+  margin: 0 0 8px;
+}
+
+.workout-card-secondary-actions {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 4px;
+  margin-top: 6px;
+}
+
+.workout-card-secondary-actions button {
+  min-width: 0;
+  min-height: 36px;
+  padding: 5px 3px;
+  font-size: 0.75rem;
+  white-space: nowrap;
 }
 
 .change-archived-toggle {

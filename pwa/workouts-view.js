@@ -5,12 +5,12 @@ import { findWorkoutMetricMatches, parseWorkoutImportJson } from './workout-impo
 
 const CREATE_IMPORTED_METRIC = '__create_new__';
 
-const WORKOUT_CHATBOT_PROMPT = `Help me create a workout plan for Quantifi. First ask me about my goals, experience, available equipment, schedule, and any relevant limitations. Once you have enough information, create a practical plan and return only valid JSON using this exact structure:
+const WORKOUT_CHATBOT_PROMPT = `Help me create a workout for Quantifi. First ask me about my goals, experience, available equipment, schedule, and any relevant limitations. Once you have enough information, create a practical workout and return only valid JSON using this exact structure:
 {
   "format": "quantifi-workout",
   "version": 1,
   "plan": {
-    "name": "Plan name",
+    "name": "Workout name",
     "exercises": [
       {
         "key": "exercise-1",
@@ -32,7 +32,7 @@ For each exercise, use a unique stable key, a clear metric name, and optional al
 
 If I request outcome metrics, include no more than two in outcomeMetrics, each shaped like {"key":"outcome-1","metric":{"name":"Metric name","unitName":"unit","unitType":"float","aliases":[]},"direction":"increase"}. Use "increase" or "decrease" for direction. Otherwise leave outcomeMetrics empty.
 
-Do not repeat the same exercise metric in a plan. Return JSON only, without Markdown fences or commentary.`;
+Do not repeat the same exercise metric in a workout. Return JSON only, without Markdown fences or commentary.`;
 
 const escapeHtml = (value) => String(value ?? '').replace(/[&<>"']/g, (character) => ({
   '&': '&amp;',
@@ -104,6 +104,7 @@ export function mountWorkoutsView(root, {
   let reviewResult = null;
   let reviewRange = null;
   let reviewPlanId = null;
+  let historyPlanId = null;
 
   const strengthMetrics = () => metrics.filter((metric) => metric.metricKind === 'strength_session');
   const outcomeMetrics = () => metrics.filter((metric) => metric.metricKind !== 'strength_session');
@@ -154,16 +155,14 @@ export function mountWorkoutsView(root, {
 
   function renderModes() {
     if (mode === 'session') {
-      return '<button type="button" class="secondary" data-cancel-session>← Back to plans</button>';
+      return '<button type="button" class="secondary" data-cancel-session>← Back to workouts</button>';
     }
-    const activeMode = mode;
-    return `
-      <nav class="workout-mode-switch" aria-label="Workout sections">
-        <button type="button" data-workout-mode="plans" class="${activeMode === 'plans' ? 'active' : ''}">Plans</button>
-        <button type="button" data-workout-mode="history" class="${activeMode === 'history' ? 'active' : ''}">History</button>
-        <button type="button" data-workout-mode="review" class="${activeMode === 'review' ? 'active' : ''}">Review</button>
-      </nav>
-    `;
+    if (mode !== 'plans') {
+      return '<button type="button" class="text-button workout-back-button" data-back-to-workouts>← Back to workouts</button>';
+    }
+    return planSection === 'select' && !showWorkoutImport
+      ? '<h2 class="workflow-card-heading workout-view-heading">Select Workout</h2>'
+      : '';
   }
 
   function getWorkoutImportReview() {
@@ -201,7 +200,7 @@ export function mountWorkoutsView(root, {
     } else if (duplicateNewNames.size) {
       warning = 'Choose an existing metric for one of the repeated names, or use distinct names for the new metrics.';
     } else if (plans.some((item) => item.name.trim().toLowerCase() === pendingWorkoutImport.plan.name.toLowerCase())) {
-      warning = `A plan named "${pendingWorkoutImport.plan.name}" already exists. Import will create a separate plan and leave the existing one unchanged.`;
+      warning = `A workout named "${pendingWorkoutImport.plan.name}" already exists. Import will create a separate workout and leave the existing one unchanged.`;
     }
     const createdCount = definitions.filter(
       (definition) => workoutImportSelections[definition.key] === CREATE_IMPORTED_METRIC
@@ -268,14 +267,14 @@ export function mountWorkoutsView(root, {
         <p data-workout-import-summary>${escapeHtml(review.summary)}</p>
         <p class="${review.invalid ? '' : 'muted-text'}" data-workout-import-warning role="${review.invalid ? 'alert' : 'status'}">${escapeHtml(review.warning)}</p>
         <div class="workout-exercise-actions">
-          <button type="button" class="primary" data-workout-import-confirm ${review.invalid ? 'disabled' : ''}>Import plan</button>
+          <button type="button" class="primary" data-workout-import-confirm ${review.invalid ? 'disabled' : ''}>Import workout</button>
           <button type="button" class="secondary" data-workout-import-cancel>Cancel</button>
         </div>
       </div>
     ` : '';
     return `
-      <section id="workoutImportPanel" class="panel${showWorkoutImport ? '' : ' hidden'}" aria-label="Import workout plan">
-        <p class="muted-text">Paste version 1 Quantifi workout JSON below or choose a JSON file. No metrics or plan are saved until you confirm the review.</p>
+      <section id="workoutImportPanel" class="panel${showWorkoutImport ? '' : ' hidden'}" aria-label="Import workout">
+        <p class="muted-text">Paste version 1 Quantifi workout JSON below or choose a JSON file. No metrics or workout are saved until you confirm the review.</p>
         <input type="file" data-workout-import-file accept=".json,application/json" hidden />
         <div class="workout-import-json-header">
           <label for="workoutImportJson">Workout JSON</label>
@@ -307,14 +306,12 @@ export function mountWorkoutsView(root, {
   }
 
   function renderPlans() {
-    const sectionNav = `
-      <nav class="workflow-subsection-switch" aria-label="Workout plan actions">
-        <button type="button" class="${planSection === 'select' && !showWorkoutImport ? 'active' : ''}" data-plan-section="select" aria-pressed="${planSection === 'select' && !showWorkoutImport}">Select Workout</button>
-        <button type="button" class="${planSection === 'create' && !showWorkoutImport ? 'active' : ''}" data-plan-section="create" aria-pressed="${planSection === 'create' && !showWorkoutImport}">Create Plan</button>
-        <button type="button" class="${showWorkoutImport ? 'active' : ''}" data-workout-import-toggle aria-controls="workoutImportPanel" aria-expanded="${showWorkoutImport}" aria-pressed="${showWorkoutImport}">Import plan</button>
-      </nav>
-    `;
-    if (showWorkoutImport) return `${sectionNav}${renderWorkoutImport()}`;
+    if (showWorkoutImport) {
+      return `
+        <button type="button" class="text-button workout-back-button" data-back-to-workouts>← Back to workouts</button>
+        ${renderWorkoutImport()}
+      `;
+    }
 
     const planCards = plans.filter((plan) => !plan.isArchived).map((plan) => {
       const canStart = plan.exercises.every((exercise) => metricFor(exercise.metricId));
@@ -338,22 +335,38 @@ export function mountWorkoutsView(root, {
           ${outcomeLabels ? `<p><strong>Outcomes to follow</strong></p><ul>${outcomeLabels}</ul>` : ''}
           <div class="workout-exercise-actions">
             <button type="button" class="primary" data-plan-action="start" data-plan-id="${escapeHtml(plan.id)}" ${canStart ? '' : 'disabled'}>Start workout</button>
+          </div>
+          <div class="workout-card-secondary-actions">
             <button type="button" class="secondary" data-plan-action="edit" data-plan-id="${escapeHtml(plan.id)}">Edit</button>
+            <button type="button" class="secondary" data-plan-action="review" data-plan-id="${escapeHtml(plan.id)}">Review</button>
+            <button type="button" class="secondary" data-plan-action="history" data-plan-id="${escapeHtml(plan.id)}">History</button>
             <button type="button" class="secondary" data-plan-action="archive" data-plan-id="${escapeHtml(plan.id)}">Archive</button>
           </div>
         </article>
       `;
     }).join('');
     if (planSection === 'create') {
-      return `${sectionNav}${renderWorkoutImport()}${renderPlanEditor()}`;
+      return `
+        <button type="button" class="text-button workout-back-button" data-back-to-workouts>← Back to workouts</button>
+        ${renderPlanEditor()}
+      `;
     }
     return `
-      ${sectionNav}
-      ${renderWorkoutImport()}
+      <div class="panel workout-library">
+        <div class="workout-library-heading">
+          <div>
+            <h2 class="workflow-card-heading">Your workouts</h2>
+            <p class="muted-text">Choose a saved workout to start.</p>
+          </div>
+          <div class="workout-library-actions">
+            <button type="button" class="secondary" data-plan-section="create">Create workout</button>
+            <button type="button" class="secondary" data-workout-import-toggle>Import workout</button>
+          </div>
+        </div>
+      </div>
       <div class="panel">
-        <p class="muted-text">Choose a saved plan to start your workout.</p>
         <div id="workoutPlanList" class="list">
-          ${planCards || '<p class="muted-text">No workout plans yet. Choose Create Plan to build your first one.</p>'}
+          ${planCards || '<p class="muted-text">No workouts yet. Create or import one to get started.</p>'}
         </div>
       </div>
     `;
@@ -401,10 +414,10 @@ export function mountWorkoutsView(root, {
   function renderPlanEditor() {
     return `
       <div class="panel">
-        ${editingPlanId ? '<h2 class="workflow-card-heading">Edit workout plan</h2>' : ''}
+        <h2 class="workflow-card-heading">${editingPlanId ? 'Edit workout' : 'Create workout'}</h2>
         <form id="workoutPlanForm" class="stacked-form">
           <label>
-            Plan name
+            Workout name
             <input type="text" name="planName" value="${escapeHtml(planName)}" required />
           </label>
           <h3>Exercises in order</h3>
@@ -414,7 +427,7 @@ export function mountWorkoutsView(root, {
           <div id="workoutOutcomeRows">${renderOutcomeRows()}</div>
           ${outcomeRows.length < 2 ? '<button type="button" class="secondary" data-add-outcome>Add outcome metric</button>' : ''}
           <div class="workout-exercise-actions">
-            <button type="submit" class="primary">Save plan</button>
+            <button type="submit" class="primary">Save workout</button>
             <button type="button" class="secondary" data-cancel-plan>Cancel</button>
           </div>
         </form>
@@ -685,7 +698,9 @@ export function mountWorkoutsView(root, {
 
   function renderHistory() {
     const entryMap = new Map(entries.map((entry) => [entry.id, entry]));
-    const cards = [...sessions]
+    const workout = plans.find((plan) => plan.id === historyPlanId);
+    const workoutSessions = sessions.filter((session) => session.planId === historyPlanId);
+    const cards = [...workoutSessions]
       .sort((a, b) => new Date(b.recordedAt) - new Date(a.recordedAt))
       .map((session) => `
         <article class="panel">
@@ -712,17 +727,15 @@ export function mountWorkoutsView(root, {
       `).join('');
     return `
       <div class="panel">
-        <h2 class="workflow-card-heading">Workout history</h2>
-        <p class="muted-text">Each workout keeps its original plan and exercise sequence.</p>
+        <h2 class="workflow-card-heading">${escapeHtml(workout?.name || 'Workout')} history</h2>
+        <p class="muted-text">Each session keeps its original exercise sequence.</p>
       </div>
-      <div class="list">${cards || '<p class="panel">No completed workouts yet.</p>'}</div>
+      <div class="list">${cards || '<p class="panel">No sessions recorded for this workout yet.</p>'}</div>
     `;
   }
 
   function renderReview() {
-    const planOptions = plans.map((plan) => `
-      <option value="${escapeHtml(plan.id)}">${escapeHtml(plan.name)}</option>
-    `).join('');
+    const workout = plans.find((plan) => plan.id === reviewPlanId);
     const result = reviewResult ? `
       <div class="panel workout-review-result">
         <h3>${reviewResult.sessionsCompleted} workout${reviewResult.sessionsCompleted === 1 ? '' : 's'} completed</h3>
@@ -761,15 +774,14 @@ export function mountWorkoutsView(root, {
     ` : '';
     return `
       <div class="panel">
-        <h2 class="workflow-card-heading">Review a training block</h2>
+        <h2 class="workflow-card-heading">Review ${escapeHtml(workout?.name || 'workout')} progress</h2>
         <p class="muted-text">Compare strength progress and linked metric trends for dates you choose.</p>
         <form id="workoutReviewForm" class="stacked-form">
-          <label>Workout plan<select name="reviewPlan" required>${planOptions}</select></label>
           <div class="strength-grid">
             <label>Start date<input type="date" name="reviewStart" required /></label>
             <label>End date<input type="date" name="reviewEnd" required /></label>
           </div>
-          <button type="submit" class="primary">Review block</button>
+          <button type="submit" class="primary">Review progress</button>
         </form>
       </div>
       ${result}
@@ -1011,9 +1023,10 @@ export function mountWorkoutsView(root, {
       sessionRecordedAt = null;
       activeExerciseIndex = 0;
       editingExerciseIndex = null;
+      historyPlanId = saved.planId;
       mode = 'history';
       await onDataChanged();
-      root.querySelector('.workout-mode-switch [data-workout-mode="history"]')?.focus();
+      root.querySelector('[data-back-to-workouts]')?.focus();
       return saved;
     } catch (error) {
       window.alert(error.message);
@@ -1024,10 +1037,9 @@ export function mountWorkoutsView(root, {
   function saveReview(event) {
     event.preventDefault();
     const form = event.target;
-    reviewPlanId = form.elements.reviewPlan.value;
     const plan = plans.find((item) => item.id === reviewPlanId);
     if (!plan) {
-      window.alert('Choose a workout plan to review.');
+      window.alert('Choose a workout to review.');
       return;
     }
     try {
@@ -1093,11 +1105,6 @@ export function mountWorkoutsView(root, {
     if (mode === 'review') {
       const form = root.querySelector('#workoutReviewForm');
       if (form) {
-        if (plans.some((plan) => plan.id === reviewPlanId)) {
-          form.elements.reviewPlan.value = reviewPlanId;
-        } else {
-          reviewPlanId = form.elements.reviewPlan.value;
-        }
         if (reviewRange) {
           form.elements.reviewStart.value = dateInputValue(reviewRange.startAt);
           form.elements.reviewEnd.value = dateInputValue(reviewRange.endAt);
@@ -1154,10 +1161,6 @@ export function mountWorkoutsView(root, {
       workoutImportSelections[event.target.dataset.importMetricKey] = event.target.value;
       workoutImportError = '';
       updateWorkoutImportReview();
-      return;
-    }
-    if (event.target.matches('#workoutReviewForm [name="reviewPlan"]')) {
-      reviewPlanId = event.target.value;
       return;
     }
   });
@@ -1248,16 +1251,6 @@ export function mountWorkoutsView(root, {
       return;
     }
 
-    const modeButton = event.target.closest('[data-workout-mode]');
-    if (modeButton) {
-      capturePlanFormValues();
-      mode = modeButton.dataset.workoutMode;
-      reviewResult = null;
-      await refreshData();
-      render();
-      return;
-    }
-
     if (event.target.closest('[data-new-workout-plan]')) {
       beginNewPlan();
       return;
@@ -1266,6 +1259,22 @@ export function mountWorkoutsView(root, {
       capturePlanFormValues();
       showWorkoutImport = !showWorkoutImport;
       if (!showWorkoutImport) root.querySelector('[data-workout-prompt-dialog]')?.close();
+      render();
+      return;
+    }
+    if (event.target.closest('[data-back-to-workouts]')) {
+      mode = 'plans';
+      showWorkoutImport = false;
+      historyPlanId = null;
+      root.querySelector('[data-workout-prompt-dialog]')?.close();
+      if (planSection === 'create') {
+        editingPlanId = null;
+        isEditingPlan = false;
+        exerciseRows = [];
+        outcomeRows = [];
+        planName = '';
+        planSection = 'select';
+      }
       render();
       return;
     }
@@ -1410,6 +1419,15 @@ export function mountWorkoutsView(root, {
       if (!plan) return;
       if (planAction.dataset.planAction === 'start') {
         await startPlan(plan);
+      } else if (planAction.dataset.planAction === 'history') {
+        historyPlanId = plan.id;
+        mode = 'history';
+        render();
+      } else if (planAction.dataset.planAction === 'review') {
+        reviewPlanId = plan.id;
+        reviewResult = null;
+        mode = 'review';
+        render();
       } else if (planAction.dataset.planAction === 'edit') {
         beginEditPlan(plan);
       } else if (planAction.dataset.planAction === 'archive') {
