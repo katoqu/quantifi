@@ -1,7 +1,12 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 
-import { generateNutritionSvgChart, generateSvgChart, renderSparkline } from './chart.js';
+import {
+  generateComparisonSvgChart,
+  generateNutritionSvgChart,
+  generateSvgChart,
+  renderSparkline,
+} from './chart.js';
 
 const sampleData = [
   { date: new Date(2026, 0, 1), dateStr: 'Jan 1', value: 2 },
@@ -82,6 +87,65 @@ test('renders quantitative values as a line chart with average and unit', () => 
   assert.match(chart, /aria-label="Jan 1: 2 reps"/);
   assert.match(chart, /<title>Jan 1: 2 reps<\/title>/);
   assert.match(chart, /class="chart-tooltip"/);
+});
+
+test('renders comparison series with independent axes, colors, and original values in tooltips', () => {
+  const chart = generateComparisonSvgChart(
+    [
+      { date: new Date(2026, 0, 1), dateStr: 'Jan 1', value: 2 },
+      { date: new Date(2026, 0, 2), dateStr: 'Jan 2', value: 4 },
+    ],
+    { name: 'Weight', metricKind: 'quantitative', unitName: 'kg' },
+    [
+      { date: new Date(2026, 0, 1), dateStr: 'Jan 1', value: 1000 },
+      { date: new Date(2026, 0, 2), dateStr: 'Jan 2', value: 2000 },
+    ],
+    { name: 'Cadence', metricKind: 'quantitative', unitName: 'rpm' }
+  );
+
+  assert.match(chart, /Weight \(kg\)/);
+  assert.match(chart, /Cadence \(rpm\)/);
+  assert.match(chart, /fill="#3b82f6"/);
+  assert.match(chart, /fill="#c2410c"/);
+  assert.match(chart, /aria-label="Weight: Jan 1: 2 kg"/);
+  assert.match(chart, /aria-label="Cadence: Jan 1: 1000 rpm"/);
+  assert.match(chart, /x="576" y="[\d.]+" font-size="10" fill="#c2410c"/);
+});
+
+test('preserves integer score ticks and marks long gaps in comparison series', () => {
+  const chart = generateComparisonSvgChart(
+    [
+      { date: new Date(2026, 0, 1), dateStr: 'Jan 1', value: 1 },
+      { date: new Date(2026, 0, 2), dateStr: 'Jan 2', value: 3 },
+      { date: new Date(2026, 0, 7), dateStr: 'Jan 7', value: 5 },
+      { date: new Date(2026, 0, 8), dateStr: 'Jan 8', value: 4 },
+    ],
+    { name: 'Mood', metricKind: 'score', rangeStart: 1, rangeEnd: 5 },
+    [{ date: new Date(2026, 0, 1), dateStr: 'Jan 1', value: 10 }],
+    { name: 'Steps', metricKind: 'count' }
+  );
+  const scoreTicks = [...chart.matchAll(/<text x="58" y="[\d.]+" font-size="10" fill="#3b82f6" text-anchor="end">([^<]+)<\/text>/g)]
+    .map(([, tick]) => tick);
+
+  assert.deepEqual(scoreTicks, ['1', '2', '3', '4', '5']);
+  assert.match(chart, /stroke-dasharray="4,4"/);
+});
+
+test('renders a comparison series when the primary has no data and an empty message when both are empty', () => {
+  const comparisonMetric = { name: 'Cadence', metricKind: 'quantitative', unitName: 'rpm' };
+  const comparisonData = [{ date: new Date(2026, 0, 1), dateStr: 'Jan 1', value: 90 }];
+  const chart = generateComparisonSvgChart(
+    [],
+    { name: 'Weight', metricKind: 'quantitative', unitName: 'kg' },
+    comparisonData,
+    comparisonMetric
+  );
+
+  assert.match(chart, /Cadence: Jan 1: 90 rpm/);
+  assert.match(
+    generateComparisonSvgChart([], { name: 'Weight' }, [], comparisonMetric),
+    /No data in this period\./
+  );
 });
 
 test('renders dotted curves for gaps beyond the metric cadence and smooth curves otherwise', () => {

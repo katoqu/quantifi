@@ -689,17 +689,20 @@ textarea {
 
 #homeSearch,
 #metricSelectSearch,
-#statsMetricSearch {
+#statsMetricSearch,
+#statsComparisonSearch {
   padding-right: 82px;
 }
 
 #metricSelectSearch,
-#statsMetricSearch {
+#statsMetricSearch,
+#statsComparisonSearch {
   padding-right: 44px;
 }
 
 #addMetricPicker .search-dropdown-clear,
-#statsMetricPicker .search-dropdown-clear {
+#statsMetricPicker .search-dropdown-clear,
+#statsComparisonPicker .search-dropdown-clear {
   right: 6px;
 }
 
@@ -796,14 +799,36 @@ textarea {
 }
 
 #addMetricPicker:not(.is-open) .search-dropdown-control,
-#statsMetricPicker:not(.is-open) .search-dropdown-control {
+#statsMetricPicker:not(.is-open) .search-dropdown-control,
+#statsComparisonPicker:not(.is-open) .search-dropdown-control {
   display: none;
+}
+
+.stats-metric-picker-row {
+  display: flex;
+  align-items: center;
+  flex-wrap: nowrap;
+  gap: 8px;
+  min-width: 0;
+}
+
+.stats-metric-picker-row > .metric-picker {
+  flex: 1 1 0;
+  min-width: 0;
+}
+
+.stats-comparison-label {
+  flex: 0 0 auto;
+  color: var(--muted);
+  font-size: 0.85rem;
+  white-space: nowrap;
 }
 
 .selected-metric-indicator {
   display: flex;
   min-height: 30px;
   align-items: center;
+  min-width: 0;
 }
 
 .selected-metric-chip {
@@ -837,15 +862,15 @@ textarea {
   font-size: 0.8em;
 }
 
-.selected-metric-placeholder::before {
-  content: "+";
-}
-
 .selected-metric-chip::before {
   content: "✓";
   flex: 0 0 auto;
   font-size: 0.8em;
   font-weight: 700;
+}
+
+.selected-metric-chip.selected-metric-placeholder::before {
+  content: "+";
 }
 
 .search-field:focus {
@@ -1344,6 +1369,33 @@ input[type="checkbox"] {
 .stats-summary {
   display: grid;
   gap: 10px;
+}
+
+.stats-comparison-legend {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 6px 14px;
+  margin: 8px 0;
+  font-size: 0.85rem;
+}
+
+.stats-comparison-legend-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.stats-comparison-legend-swatch {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+}
+
+.stats-comparison-summary {
+  margin-bottom: 4px;
+  font-size: 0.8rem;
+  text-align: center;
 }
 
 .nutrition-actions,

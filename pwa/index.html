@@ -157,12 +157,23 @@
           <button class="back-button secondary">← Back</button>
           <div class="panel workflow-card">
             <div class="stacked-form">
-              <div id="statsMetricPicker" class="metric-picker">
-                <div id="statsSelectedMetric" class="selected-metric-indicator" aria-live="polite"></div>
-                <div class="search-dropdown-control">
-                  <input type="search" id="statsMetricSearch" class="search-field" placeholder="Search metrics..." aria-label="Search metrics" autocomplete="off" aria-controls="statsMetricSuggestions" aria-expanded="false" />
-                  <button id="statsMetricClear" class="search-dropdown-clear hidden" type="button" aria-label="Clear metric search">×</button>
-                  <div id="statsMetricSuggestions" class="search-dropdown-suggestions hidden" role="listbox" aria-label="Matching metrics"></div>
+              <div class="stats-metric-picker-row">
+                <div id="statsMetricPicker" class="metric-picker">
+                  <div id="statsSelectedMetric" class="selected-metric-indicator" aria-live="polite"></div>
+                  <div class="search-dropdown-control">
+                    <input type="search" id="statsMetricSearch" class="search-field" placeholder="Search metrics..." aria-label="Search metrics" autocomplete="off" aria-controls="statsMetricSuggestions" aria-expanded="false" />
+                    <button id="statsMetricClear" class="search-dropdown-clear hidden" type="button" aria-label="Clear metric search">×</button>
+                    <div id="statsMetricSuggestions" class="search-dropdown-suggestions hidden" role="listbox" aria-label="Matching metrics"></div>
+                  </div>
+                </div>
+                <span id="statsComparisonLabel" class="stats-comparison-label hidden">Compare with</span>
+                <div id="statsComparisonPicker" class="metric-picker hidden">
+                  <div id="statsComparisonSelected" class="selected-metric-indicator" aria-live="polite"></div>
+                  <div class="search-dropdown-control">
+                    <input type="search" id="statsComparisonSearch" class="search-field" placeholder="Search metrics..." aria-label="Search comparison metrics" autocomplete="off" aria-controls="statsComparisonSuggestions" aria-expanded="false" />
+                    <button id="statsComparisonClear" class="search-dropdown-clear hidden" type="button" aria-label="Clear comparison metric search">×</button>
+                    <div id="statsComparisonSuggestions" class="search-dropdown-suggestions hidden" role="listbox" aria-label="Comparison metric choices"></div>
+                  </div>
                 </div>
               </div>
               <select id="statsMetricSelect" class="hidden" tabindex="-1" aria-hidden="true"></select>
@@ -191,6 +202,12 @@
                     <option value="Average Load">Average Load</option>
                     <option value="Max e1RM">Max e1RM</option>
                   </select>
+                </label>
+              </div>
+              <div id="statsComparisonStrengthControl" class="hidden" style="margin-top: 12px;">
+                <label>
+                  Comparison Strength Aggregate
+                  <select id="statsComparisonStrengthSelect"></select>
                 </label>
               </div>
             </div>

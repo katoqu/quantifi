@@ -42,7 +42,7 @@ import {
   getRecentMetricIds,
   sortMetricsByRecentEntry,
 } from './metric-filters.js';
-import { generateNutritionSvgChart, generateSvgChart, renderSparkline } from './chart.js';
+import { generateComparisonSvgChart, generateNutritionSvgChart, generateSvgChart, renderSparkline } from './chart.js';
 import { mountStrengthSetEditor, normalizeStrengthSet } from './strength-set-editor.js';
 import { renderMetricPicker, setMetricPickerOpen } from './metric-picker.js';
 import {
@@ -94,6 +94,12 @@ const ui = {
   statsMetricSearch: document.querySelector('#statsMetricSearch'),
   statsMetricClear: document.querySelector('#statsMetricClear'),
   statsMetricSuggestions: document.querySelector('#statsMetricSuggestions'),
+  statsComparisonLabel: document.querySelector('#statsComparisonLabel'),
+  statsComparisonPicker: document.querySelector('#statsComparisonPicker'),
+  statsComparisonSelected: document.querySelector('#statsComparisonSelected'),
+  statsComparisonSearch: document.querySelector('#statsComparisonSearch'),
+  statsComparisonClear: document.querySelector('#statsComparisonClear'),
+  statsComparisonSuggestions: document.querySelector('#statsComparisonSuggestions'),
   entryFields: document.querySelector('#entryFields'),
   entryFieldsHint: document.querySelector('#entryFieldsHint'),
   metricSwitchModal: document.querySelector('#metricSwitchModal'),
@@ -215,6 +221,8 @@ const ui = {
   statsPeriodControl: document.querySelector('#statsPeriodControl'),
   statsStrengthControl: document.querySelector('#statsStrengthControl'),
   statsStrengthSelect: document.querySelector('#statsStrengthSelect'),
+  statsComparisonStrengthControl: document.querySelector('#statsComparisonStrengthControl'),
+  statsComparisonStrengthSelect: document.querySelector('#statsComparisonStrengthSelect'),
   statsChartContainer: document.querySelector('#statsChartContainer'),
   statsMissingDataNote: document.querySelector('#statsMissingDataNote'),
   themeToggle: document.querySelector('#themeToggle'),
@@ -269,11 +277,15 @@ let homeSearchSuggestionsOpen = false;
 let openManageAttributesOnSettings = false;
 let addMetricSearchTerm = '';
 let statsMetricSearchTerm = '';
+let statsComparisonSearchTerm = '';
 let addMetricCandidates = [];
 let addMetricCategories = [];
 let statsMetricCandidates = [];
 let addMetricPickerOpen = false;
 let statsMetricPickerOpen = false;
+let statsComparisonPickerOpen = false;
+let statsComparisonMetricId = '';
+let statsComparisonStrengthAgg = 'Max Load';
 let statsRenderRequestId = 0;
 const SHOW_ARCHIVED_METRICS_KEY = 'quantifi-show-archived-metrics';
 const QUICK_START_DISMISSED_KEY = 'quantifi-quick-start-dismissed';
@@ -1559,6 +1571,7 @@ async function renderStats() {
   }
   filteredMetrics = sortMetricsByRecentEntry(filteredMetrics, entries);
   ui.statsMetricSearch.value = statsMetricSearchTerm;
+  ui.statsComparisonSearch.value = statsComparisonSearchTerm;
   const metricCandidates = filteredMetrics;
 
   const currentMetricIsAvailable = metricCandidates.some((metric) => metric.id === currentMetricId);
@@ -1588,16 +1601,62 @@ async function renderStats() {
     ui.statsControls.classList.remove('hidden');
     ui.statsChartContainer.classList.remove('hidden');
 
+    const comparisonCandidates = metricCandidates.filter((metric) => metric.id !== selectedMetricId);
+    if (statsComparisonMetricId && !comparisonCandidates.some((metric) => metric.id === statsComparisonMetricId)) {
+      statsComparisonMetricId = '';
+      statsComparisonSearchTerm = '';
+      statsComparisonPickerOpen = false;
+      ui.statsComparisonSearch.value = '';
+    }
+    if (!comparisonCandidates.length) statsComparisonPickerOpen = false;
+    const comparisonMetric = comparisonCandidates.find((metric) => metric.id === statsComparisonMetricId);
+    ui.statsComparisonLabel.classList.toggle('hidden', comparisonCandidates.length === 0);
+    ui.statsComparisonPicker.classList.toggle('hidden', comparisonCandidates.length === 0);
+    renderMetricPicker({
+      selectedContainer: ui.statsComparisonSelected,
+      pickerContainer: ui.statsComparisonPicker,
+      suggestionsContainer: ui.statsComparisonSuggestions,
+      searchInput: ui.statsComparisonSearch,
+      clearButton: ui.statsComparisonClear,
+      metrics: comparisonCandidates,
+      categories,
+      selectedMetric: comparisonMetric,
+      isOpen: statsComparisonPickerOpen,
+    });
+    if (comparisonMetric) {
+      const clearOption = document.createElement('button');
+      clearOption.type = 'button';
+      clearOption.className = 'search-dropdown-suggestion';
+      clearOption.dataset.clearComparison = 'true';
+      clearOption.setAttribute('role', 'option');
+      clearOption.setAttribute('aria-selected', 'false');
+      clearOption.textContent = 'Remove comparison';
+      ui.statsComparisonSuggestions.prepend(clearOption);
+    }
+
     const isStrength = selectedMetric.metricKind === 'strength_session';
     ui.statsStrengthControl.classList.toggle('hidden', !isStrength);
     const strengthMeasure = selectedMetric.strengthMeasure || 'reps';
-    ui.statsStrengthSelect.innerHTML = (strengthMeasure === 'duration'
+    const strengthAggregates = (metric) => metric.strengthMeasure === 'duration'
       ? ['Max Duration', 'Total Duration']
-      : ['Total Volume', 'Max Load', 'Average Load', 'Max e1RM'])
+      : ['Total Volume', 'Max Load', 'Average Load', 'Max e1RM'];
+    ui.statsStrengthSelect.innerHTML = strengthAggregates(selectedMetric)
       .map((aggregate) => `<option value="${aggregate}">${aggregate}</option>`)
       .join('');
     if (!Array.from(ui.statsStrengthSelect.options).some((option) => option.value === activeVizSettings.strengthAgg)) {
       activeVizSettings.strengthAgg = strengthMeasure === 'duration' ? 'Max Duration' : 'Max Load';
+    }
+    const isComparisonStrength = comparisonMetric?.metricKind === 'strength_session';
+    ui.statsComparisonStrengthControl.classList.toggle('hidden', !isComparisonStrength);
+    if (isComparisonStrength) {
+      const comparisonAggregates = strengthAggregates(comparisonMetric);
+      ui.statsComparisonStrengthSelect.innerHTML = comparisonAggregates
+        .map((aggregate) => `<option value="${aggregate}">${aggregate}</option>`)
+        .join('');
+      if (!comparisonAggregates.includes(statsComparisonStrengthAgg)) {
+        statsComparisonStrengthAgg = comparisonMetric.strengthMeasure === 'duration' ? 'Max Duration' : 'Max Load';
+      }
+      ui.statsComparisonStrengthSelect.value = statsComparisonStrengthAgg;
     }
 
     activeVizSettings.metricId = selectedMetricId;
@@ -1623,15 +1682,43 @@ async function renderStats() {
       activeVizSettings.period,
       activeVizSettings.strengthAgg
     );
-
-    ui.statsChartContainer.innerHTML = generateSvgChart(processedData, selectedMetric.strengthMeasure === 'duration'
+    const primaryChartMetric = selectedMetric.strengthMeasure === 'duration'
       ? { ...selectedMetric, unitName: 'sec' }
-      : selectedMetric);
+      : selectedMetric;
+    if (comparisonMetric) {
+      const comparisonData = resampleAndProcessData(
+        entries,
+        comparisonMetric,
+        activeVizSettings.period,
+        statsComparisonStrengthAgg
+      );
+      const comparisonChartMetric = comparisonMetric.strengthMeasure === 'duration'
+        ? { ...comparisonMetric, unitName: 'sec' }
+        : comparisonMetric;
+      ui.statsChartContainer.innerHTML = generateComparisonSvgChart(
+        processedData,
+        primaryChartMetric,
+        comparisonData,
+        comparisonChartMetric
+      );
+    } else {
+      ui.statsChartContainer.innerHTML = generateSvgChart(processedData, primaryChartMetric);
+    }
+    ui.statsMissingDataNote.textContent = comparisonMetric
+      ? 'Unrecorded days are shown as gaps.'
+      : 'Unrecorded days are shown as gaps; averages use recorded days only.';
     ui.statsMissingDataNote.classList.remove('hidden');
   } else {
+    statsComparisonMetricId = '';
+    statsComparisonSearchTerm = '';
+    statsComparisonPickerOpen = false;
+    ui.statsComparisonSearch.value = '';
+    ui.statsComparisonLabel.classList.add('hidden');
+    ui.statsComparisonPicker.classList.add('hidden');
     ui.statsControls.classList.add('hidden');
     ui.statsChartContainer.classList.add('hidden');
     ui.statsChartContainer.innerHTML = '';
+    ui.statsComparisonStrengthControl.classList.add('hidden');
     ui.statsMissingDataNote.classList.add('hidden');
   }
 
@@ -2122,6 +2209,59 @@ ui.statsMetricSuggestions.addEventListener('click', (event) => {
   statsMetricSearchTerm = '';
   ui.statsMetricSearch.value = '';
   statsMetricPickerOpen = false;
+  statsComparisonSearchTerm = '';
+  ui.statsComparisonSearch.value = '';
+  statsComparisonPickerOpen = false;
+  renderStats();
+});
+
+ui.statsComparisonSearch.addEventListener('input', () => {
+  statsComparisonSearchTerm = ui.statsComparisonSearch.value.trim();
+  statsComparisonPickerOpen = true;
+  renderStats();
+});
+
+ui.statsComparisonSearch.addEventListener('keydown', (event) => {
+  if (event.key === 'Enter') event.preventDefault();
+  if (event.key === 'Escape' && statsComparisonPickerOpen) {
+    statsComparisonPickerOpen = false;
+    setMetricPickerOpen(
+      false,
+      ui.statsComparisonSuggestions,
+      ui.statsComparisonSearch,
+      null,
+      ui.statsComparisonPicker,
+      ui.statsComparisonSelected
+    );
+  }
+});
+
+ui.statsComparisonSelected.addEventListener('click', () => {
+  statsComparisonPickerOpen = !statsComparisonPickerOpen;
+  renderStats();
+  if (statsComparisonPickerOpen) ui.statsComparisonSearch.focus();
+});
+
+ui.statsComparisonClear.addEventListener('click', () => {
+  statsComparisonSearchTerm = '';
+  ui.statsComparisonSearch.value = '';
+  statsComparisonPickerOpen = true;
+  renderStats();
+  ui.statsComparisonSearch.focus();
+});
+
+ui.statsComparisonSuggestions.addEventListener('click', (event) => {
+  const clearButton = event.target.closest('button[data-clear-comparison]');
+  if (clearButton) {
+    statsComparisonMetricId = '';
+  } else {
+    const button = event.target.closest('button[data-metric-id]');
+    if (!button) return;
+    statsComparisonMetricId = button.dataset.metricId;
+  }
+  statsComparisonSearchTerm = '';
+  ui.statsComparisonSearch.value = '';
+  statsComparisonPickerOpen = false;
   renderStats();
 });
 
@@ -2166,6 +2306,17 @@ document.addEventListener('click', (event) => {
   if (statsMetricPickerOpen && !eventPath.includes(ui.statsMetricPicker)) {
     statsMetricPickerOpen = false;
     setMetricPickerOpen(false, ui.statsMetricSuggestions, ui.statsMetricSearch, null, ui.statsMetricPicker, ui.statsSelectedMetric);
+  }
+  if (statsComparisonPickerOpen && !eventPath.includes(ui.statsComparisonPicker)) {
+    statsComparisonPickerOpen = false;
+    setMetricPickerOpen(
+      false,
+      ui.statsComparisonSuggestions,
+      ui.statsComparisonSearch,
+      null,
+      ui.statsComparisonPicker,
+      ui.statsComparisonSelected
+    );
   }
   if (
     homeSearchSuggestionsOpen
@@ -3431,6 +3582,11 @@ ui.statsPeriodControl.addEventListener('click', (event) => {
 
 ui.statsStrengthSelect.addEventListener('change', () => {
   activeVizSettings.strengthAgg = ui.statsStrengthSelect.value;
+  renderStats();
+});
+
+ui.statsComparisonStrengthSelect.addEventListener('change', () => {
+  statsComparisonStrengthAgg = ui.statsComparisonStrengthSelect.value;
   renderStats();
 });
 

@@ -397,6 +397,180 @@ export function generateSvgChart(data, metric) {
   `;
 }
 
+export function generateComparisonSvgChart(primaryData, primaryMetric, comparisonData, comparisonMetric) {
+  if (!primaryData.length && !comparisonData.length) {
+    return '<div class="muted-text" style="text-align: center; padding: 40px;">No data in this period.</div>';
+  }
+
+  const width = 640;
+  const height = 260;
+  const xMin = 68;
+  const xMax = 566;
+  const yMin = 34;
+  const yMax = 214;
+  const primaryColor = '#3b82f6';
+  const comparisonColor = '#c2410c';
+  const series = [
+    { data: primaryData, metric: primaryMetric, color: primaryColor, axis: 'left' },
+    { data: comparisonData, metric: comparisonMetric, color: comparisonColor, axis: 'right' },
+  ];
+  const allDates = series.flatMap(({ data }) => data.map(({ date }) => date.getTime()));
+  const minTime = Math.min(...allDates);
+  const maxTime = Math.max(...allDates);
+  const timeRange = maxTime - minTime;
+  const getX = (date) => timeRange
+    ? xMin + ((date.getTime() - minTime) / timeRange) * (xMax - xMin)
+    : (xMin + xMax) / 2;
+
+  const getAxis = ({ data, metric }) => {
+    const values = data.map(({ value }) => value);
+    let minValue = Math.min(...values);
+    let maxValue = Math.max(...values);
+    const isScore = metric.metricKind === 'score' || metric.unitType === 'integer_range';
+    if (isScore) {
+      minValue = Math.min(minValue, metric.rangeStart ?? 1);
+      maxValue = Math.max(maxValue, metric.rangeEnd ?? 5);
+    } else {
+      const range = maxValue - minValue;
+      if (range === 0) {
+        minValue -= Math.max(1, Math.abs(minValue) * 0.1);
+        maxValue += Math.max(1, Math.abs(maxValue) * 0.1);
+      } else {
+        minValue -= range * 0.1;
+        maxValue += range * 0.1;
+      }
+    }
+
+    const step = isScore
+      ? Math.max(1, Math.ceil((maxValue - minValue) / 4))
+      : getNiceStep((maxValue - minValue) / 4);
+    const axisMin = Math.floor(minValue / step) * step;
+    const axisMax = Math.ceil(maxValue / step) * step;
+    const count = Math.round((axisMax - axisMin) / step);
+    return {
+      min: axisMin,
+      max: axisMax,
+      step,
+      ticks: Array.from({ length: count + 1 }, (_, index) => axisMin + index * step),
+    };
+  };
+  const axes = series.map((item) => item.data.length ? getAxis(item) : null);
+  const gridAxisIndex = axes.findIndex(Boolean);
+  const getY = (value, axis) => yMax - ((value - axis.min) / (axis.max - axis.min || 1)) * (yMax - yMin);
+  const unitFor = (metric) => metric.unitName ? ` (${metric.unitName})` : '';
+  const pointLabel = (metric, point) => `${metric.name}: ${point.dateStr}: ${point.value}${metric.unitName ? ` ${metric.unitName}` : ''}`;
+
+  let gridHtml = '';
+  let axisHtml = '';
+  axes.forEach((axis, seriesIndex) => {
+    if (!axis) return;
+    const item = series[seriesIndex];
+    axis.ticks.forEach((value) => {
+      const y = getY(value, axis);
+      if (seriesIndex === gridAxisIndex) {
+        gridHtml += `<line x1="${xMin}" y1="${y}" x2="${xMax}" y2="${y}" stroke="var(--border, #cbd5e1)" stroke-dasharray="2,4" opacity="0.4" />`;
+      }
+      const x = item.axis === 'left' ? xMin - 10 : xMax + 10;
+      const anchor = item.axis === 'left' ? 'end' : 'start';
+      axisHtml += `<text x="${x}" y="${y + 4}" font-size="10" fill="${item.color}" text-anchor="${anchor}">${formatAxisTick(value, axis.step)}</text>`;
+    });
+  });
+
+  const renderSeries = (item, axis) => {
+    if (!axis || !item.data.length) return '';
+
+    const dayNumber = (date) => Date.UTC(date.getFullYear(), date.getMonth(), date.getDate()) / 86_400_000;
+    const intervals = item.data.slice(1).map((point, index) => dayNumber(point.date) - dayNumber(item.data[index].date));
+    const sortedIntervals = [...intervals].sort((a, b) => a - b);
+    const middle = Math.floor(sortedIntervals.length / 2);
+    const typicalInterval = sortedIntervals.length
+      ? sortedIntervals.length % 2
+        ? sortedIntervals[middle]
+        : (sortedIntervals[middle - 1] + sortedIntervals[middle]) / 2
+      : Infinity;
+    const gapThreshold = typicalInterval * 1.5;
+    let solidPath = '';
+    const gapPaths = [];
+
+    item.data.forEach((point, index) => {
+      const x = getX(point.date);
+      const y = getY(point.value, axis);
+      if (index === 0) {
+        solidPath = `M ${x} ${y}`;
+        return;
+      }
+
+      const previous = item.data[index - 1];
+      const previousX = getX(previous.date);
+      const previousY = getY(previous.value, axis);
+      const curve = `C ${previousX + (x - previousX) / 3} ${previousY}, ${previousX + 2 * (x - previousX) / 3} ${y}, ${x} ${y}`;
+      if (dayNumber(point.date) - dayNumber(previous.date) > gapThreshold) {
+        gapPaths.push(`M ${previousX} ${previousY} ${curve}`);
+        solidPath += ` M ${x} ${y}`;
+      } else {
+        solidPath += ` ${curve}`;
+      }
+    });
+
+    const pathHtml = item.data.length > 1
+      ? `<path d="${solidPath}" fill="none" stroke="${item.color}" stroke-width="2.5" />${gapPaths.map((path) => `<path d="${path}" fill="none" stroke="${item.color}" stroke-width="2.5" stroke-dasharray="4,4" opacity="0.75" />`).join('')}`
+      : '';
+    const pointsHtml = item.data.map((point) => {
+      const x = getX(point.date);
+      const y = getY(point.value, axis);
+      const label = pointLabel(item.metric, point);
+      const tooltipWidth = Math.min(width - 16, Math.max(100, label.length * 6 + 18));
+      const tooltipX = Math.max(
+        tooltipWidth / 2 + 8,
+        Math.min(width - tooltipWidth / 2 - 8, x)
+      );
+      const tooltipY = y > 58 ? y - 4 : y + 34;
+      return `<g class="chart-point" tabindex="0" role="img" aria-label="${escapeSvgText(label)}">
+        <circle class="chart-mark" cx="${x}" cy="${y}" r="4" fill="${item.color}" stroke="white" stroke-width="1">
+          <title>${escapeSvgText(label)}</title>
+        </circle>
+        <circle class="chart-point-hit-area" cx="${x}" cy="${y}" r="12" />
+        <g class="chart-tooltip" transform="translate(${tooltipX} ${tooltipY})" aria-hidden="true">
+          <rect x="${-tooltipWidth / 2}" y="-26" width="${tooltipWidth}" height="22" rx="5" />
+          <text x="0" y="-11" text-anchor="middle">${escapeSvgText(label)}</text>
+        </g>
+      </g>`;
+    }).join('');
+    return `${pathHtml}${pointsHtml}`;
+  };
+
+  const distinctTimes = [...new Set(allDates)].sort((first, second) => first - second);
+  const xTickIndices = [0, Math.floor(distinctTimes.length / 2), distinctTimes.length - 1]
+    .filter((value, index, values) => values.indexOf(value) === index);
+  const xGridHtml = xTickIndices.map((index) => {
+    const date = new Date(distinctTimes[index]);
+    const x = getX(date);
+    const label = date.toLocaleDateString(undefined, { day: 'numeric', month: 'short' });
+    return `<line x1="${x}" y1="${yMin}" x2="${x}" y2="${yMax}" stroke="var(--border, #cbd5e1)" stroke-dasharray="2,4" opacity="0.4" />
+      <text x="${x}" y="${yMax + 18}" font-size="10" fill="var(--muted, #64748b)" text-anchor="middle">${escapeSvgText(label)}</text>`;
+  }).join('');
+
+  const legendHtml = series.map((item) => `
+    <span class="stats-comparison-legend-item" role="listitem">
+      <span class="stats-comparison-legend-swatch" style="background: ${item.color};"></span>
+      <span>${escapeSvgText(item.metric.name + unitFor(item.metric))}</span>
+    </span>
+  `).join('');
+  const countHtml = series.map((item) => `${escapeSvgText(item.metric.name)}: ${item.data.length} recorded days`).join(' · ');
+  const seriesHtml = series.map((item, index) => renderSeries(item, axes[index])).join('');
+
+  return `
+    <div class="stats-comparison-legend" role="list" aria-label="Chart series">${legendHtml}</div>
+    <div class="stats-comparison-summary muted-text">${countHtml}</div>
+    <svg width="100%" height="${height}" viewBox="0 0 ${width} ${height}" style="display: block; overflow: visible;">
+      <title>Comparison chart for ${escapeSvgText(primaryMetric.name)} and ${escapeSvgText(comparisonMetric.name)} with separate vertical axes</title>
+      ${gridHtml}
+      ${xGridHtml}
+      ${axisHtml}
+      ${seriesHtml}
+    </svg>
+  `;
+}
 
 export function renderSparkline(values, color, { kind = 'quantitative', higherIsBetter = true, rangeStart = null, rangeEnd = null } = {}) {
   const clean = (values || []).map(Number).filter(v => !Number.isNaN(v));
