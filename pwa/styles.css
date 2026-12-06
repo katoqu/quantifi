@@ -220,24 +220,6 @@ button:hover { filter: brightness(0.98); }
   margin-bottom: 0;
 }
 
-.workout-library-heading {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  flex-wrap: wrap;
-  gap: 12px;
-}
-
-.workout-library-heading .muted-text {
-  margin: 4px 0 0;
-}
-
-.workout-library-actions {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
-}
-
 .workout-back-button {
   margin: 0 0 8px;
 }

@@ -160,9 +160,7 @@ export function mountWorkoutsView(root, {
     if (mode !== 'plans') {
       return '<button type="button" class="text-button workout-back-button" data-back-to-workouts>← Back to workouts</button>';
     }
-    return planSection === 'select' && !showWorkoutImport
-      ? '<h2 class="workflow-card-heading workout-view-heading">Select Workout</h2>'
-      : '';
+    return '';
   }
 
   function getWorkoutImportReview() {
@@ -274,6 +272,7 @@ export function mountWorkoutsView(root, {
     ` : '';
     return `
       <section id="workoutImportPanel" class="panel${showWorkoutImport ? '' : ' hidden'}" aria-label="Import workout">
+        <h2 class="workflow-card-heading">Import Workout</h2>
         <p class="muted-text">Paste version 1 Quantifi workout JSON below or choose a JSON file. No metrics or workout are saved until you confirm the review.</p>
         <input type="file" data-workout-import-file accept=".json,application/json" hidden />
         <div class="workout-import-json-header">
@@ -330,12 +329,11 @@ export function mountWorkoutsView(root, {
       }).join('');
       return `
         <article class="panel">
-          <h3>${escapeHtml(plan.name)}</h3>
+          <div class="workout-exercise-actions">
+            <button type="button" class="primary" data-plan-action="start" data-plan-id="${escapeHtml(plan.id)}" ${canStart ? '' : 'disabled'}>Start <strong>${escapeHtml(plan.name)}</strong></button>
+          </div>
           <ol>${exerciseLabels}</ol>
           ${outcomeLabels ? `<p><strong>Outcomes to follow</strong></p><ul>${outcomeLabels}</ul>` : ''}
-          <div class="workout-exercise-actions">
-            <button type="button" class="primary" data-plan-action="start" data-plan-id="${escapeHtml(plan.id)}" ${canStart ? '' : 'disabled'}>Start workout</button>
-          </div>
           <div class="workout-card-secondary-actions">
             <button type="button" class="secondary" data-plan-action="edit" data-plan-id="${escapeHtml(plan.id)}">Edit</button>
             <button type="button" class="secondary" data-plan-action="review" data-plan-id="${escapeHtml(plan.id)}">Review</button>
@@ -352,15 +350,11 @@ export function mountWorkoutsView(root, {
       `;
     }
     return `
-      <div class="panel workout-library">
-        <div class="workout-library-heading">
-          <div>
-            <h2 class="workflow-card-heading">Your workouts</h2>
-            <p class="muted-text">Choose a saved workout to start.</p>
-          </div>
-          <div class="workout-library-actions">
-            <button type="button" class="secondary" data-plan-section="create">Create workout</button>
-            <button type="button" class="secondary" data-workout-import-toggle>Import workout</button>
+      <div class="panel home-create-panel workout-create-panel">
+        <div class="home-create-toolbar">
+          <div class="home-create-actions">
+            <button type="button" class="selected-metric-chip home-create-chip" data-plan-section="create">Create Workout</button>
+            <button type="button" class="selected-metric-chip home-create-chip" data-workout-import-toggle>Import Workout</button>
           </div>
         </div>
       </div>
