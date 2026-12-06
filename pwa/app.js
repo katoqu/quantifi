@@ -587,7 +587,7 @@ function updateNutritionTargetFields() {
 }
 
 function editNutritionTarget(target) {
-  setWorkflowSection('nutrition', 'data-nutrition-section', 'data-nutrition-section-button', 'targets');
+  setNutritionSection('targets');
   ui.nutritionTargetNutrient.value = target.nutrientId;
   ui.nutritionTargetType.value = target.type;
   ui.nutritionTargetValue.value = target.value ?? '';
@@ -756,7 +756,7 @@ function renderNutritionTrends(days) {
 
 async function showNutritionImportPreview(parsed) {
   pendingNutritionImport = parsed;
-  setWorkflowSection('nutrition', 'data-nutrition-section', 'data-nutrition-section-button', 'add');
+  setNutritionSection('add');
   setNutritionAddMode('import');
   ui.nutritionImportRecords.replaceChildren();
   const preview = getNutritionPreviewRecords(parsed.records);
@@ -804,7 +804,7 @@ function resetNutritionImportPreview() {
 }
 
 function editNutritionDay(day) {
-  setWorkflowSection('nutrition', 'data-nutrition-section', 'data-nutrition-section-button', 'add');
+  setNutritionSection('add');
   setNutritionAddMode('manual');
   ui.nutritionDate.value = day.date;
   NUTRIENTS.forEach((nutrient) => {
@@ -825,6 +825,20 @@ function setWorkflowSection(viewName, sectionAttribute, buttonAttribute, selecte
   root.querySelectorAll(`[${sectionAttribute}]`).forEach((section) => {
     section.classList.toggle('hidden', section.getAttribute(sectionAttribute) !== selectedSection);
   });
+}
+
+function setNutritionSection(section) {
+  const moreSections = ['targets', 'history', 'display'];
+  const page = moreSections.includes(section) ? 'more' : section;
+  const moreSection = moreSections.includes(section) ? section : 'targets';
+  setWorkflowSection('nutrition', 'data-nutrition-page', 'data-nutrition-page-button', page);
+  setWorkflowSection(
+    'nutrition',
+    'data-nutrition-section',
+    'data-nutrition-more-button',
+    moreSection,
+    document.querySelector('#nutritionMoreSection'),
+  );
 }
 
 function setNutritionAddMode(mode) {
@@ -1959,7 +1973,7 @@ ui.tabs.forEach((tab) => {
       await workoutsView.render();
     }
     if (tab.dataset.view === 'nutrition') {
-      setWorkflowSection('nutrition', 'data-nutrition-section', 'data-nutrition-section-button', 'add');
+      setNutritionSection('add');
       setNutritionAddMode('import');
       await renderNutrition();
     }
@@ -3057,17 +3071,15 @@ ui.nutritionImportButton.addEventListener('click', () => {
   ui.nutritionImportFile.click();
 });
 
-document.querySelector('#nutritionSectionNav').addEventListener('click', (event) => {
-  const button = event.target.closest('[data-nutrition-section-button]');
-  if (button) {
-    setWorkflowSection(
-      'nutrition',
-      'data-nutrition-section',
-      'data-nutrition-section-button',
-      button.dataset.nutritionSectionButton,
-    );
-    if (button.dataset.nutritionSectionButton === 'add') setNutritionAddMode('import');
+document.querySelector('#view-nutrition').addEventListener('click', (event) => {
+  const pageButton = event.target.closest('[data-nutrition-page-button]');
+  if (pageButton) {
+    setNutritionSection(pageButton.dataset.nutritionPageButton);
+    if (pageButton.dataset.nutritionPageButton === 'add') setNutritionAddMode('import');
+    return;
   }
+  const moreButton = event.target.closest('[data-nutrition-more-button]');
+  if (moreButton) setNutritionSection(moreButton.dataset.nutritionMoreButton);
 });
 
 document.querySelector('#nutritionAddModeNav').addEventListener('click', (event) => {
@@ -3348,7 +3360,7 @@ ui.metricGrid.addEventListener('click', async (event) => {
       const nutritionTab = document.querySelector('.tab[data-view="nutrition"]');
       if (nutritionTab) {
         nutritionTab.click();
-        setWorkflowSection('nutrition', 'data-nutrition-section', 'data-nutrition-section-button', 'add');
+        setNutritionSection('add');
         setNutritionAddMode('manual');
       }
     } else if (action === 'stats') {
