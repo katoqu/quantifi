@@ -1229,7 +1229,7 @@ async function renderHome() {
         </div>
         <div class="card-pills">
           ${metric.isArchived ? '' : `<button class="card-pill" data-action="${metric.nutritionId ? 'nutrition' : 'add'}" data-id="${metric.id}" title="${metric.nutritionId ? 'Add daily nutrition' : 'Add Entry'}">➕</button>`}
-          ${metric.metricKind === 'strength_session' ? `<button class="card-pill" data-action="last-session" data-id="${metric.id}" title="Last session">💡</button>` : ''}
+          <button class="card-pill" data-action="${metric.metricKind === 'strength_session' ? 'last-session' : 'metric-info'}" data-id="${metric.id}" title="${metric.metricKind === 'strength_session' ? 'Last session and metric info' : 'Metric info'}">💡</button>
           <button class="card-pill" data-action="stats" data-id="${metric.id}" title="View Stats">📊</button>
           ${metric.nutritionId ? '' : `<button class="card-pill" data-action="settings" data-id="${metric.id}" title="Edit Metric">⚙️</button>
           <button class="card-pill" data-action="edit-entries" data-id="${metric.id}" title="Edit Entries">📋</button>`}
@@ -1521,7 +1521,7 @@ async function openStrengthSessionDetails(metricId) {
   if (!body) return;
 
   if (metricEntries.length === 0) {
-    body.innerHTML = '<p>No strength sessions recorded yet for this metric.</p>';
+    body.innerHTML = `${metric.description ? `<p>${escapeHtml(metric.description)}</p>` : ''}<p>No strength sessions recorded yet for this metric.</p>`;
   } else {
     const latest = metricEntries[0];
     const loadUnit = metric.unitName || 'kg';
@@ -1545,10 +1545,12 @@ async function openStrengthSessionDetails(metricId) {
 
     body.innerHTML = `
       <div class="session-detail">
+        ${metric.description ? `<p>${escapeHtml(metric.description)}</p>` : ''}
         <p><strong>Last session:</strong> ${new Date(latest.recordedAt).toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' })}</p>
         <ul class="session-sets">${setLines}</ul>
         <p><strong>${strengthMeasure === 'duration' ? 'Total hold time' : 'Total volume'}:</strong> ${Number(totalVolume).toFixed(1)} ${strengthMeasure === 'duration' ? 'sec' : `${loadUnit} × reps`}</p>
         <p><strong>${strengthMeasure === 'duration' ? 'Best hold' : 'Max load'}:</strong> ${Number(maxLoad).toFixed(1)} ${strengthMeasure === 'duration' ? 'sec' : loadUnit}</p>
+        ${latest.targetAction ? `<p><strong>Target:</strong> ${escapeHtml(latest.targetAction)}</p>` : ''}
         <div class="recommendation">
           <strong>Recommendation</strong>
           <p>${recommendation ?? 'No progression recommendation for this session.'}</p>
@@ -1557,6 +1559,33 @@ async function openStrengthSessionDetails(metricId) {
   }
 
   ui.entriesModalTitle.textContent = `${metric.name} — Last session`;
+  ui.entriesModal.classList.remove('hidden');
+}
+
+async function openMetricInfo(metricId) {
+  const actionId = ++entriesModalActionId;
+  const [metrics, entries] = await Promise.all([listMetrics(true), listEntries()]);
+  if (actionId !== entriesModalActionId) return;
+  const metric = metrics.find((item) => item.id === metricId);
+  if (!metric) return;
+  const latest = entries
+    .filter((entry) => entry.metricId === metricId)
+    .sort((a, b) => new Date(b.recordedAt) - new Date(a.recordedAt))[0];
+  const body = ui.entriesModal.querySelector('.modal-body');
+  if (!body) return;
+  const description = String(metric.description || '').trim();
+  const parts = [];
+  if (description) parts.push(`<p>${escapeHtml(description)}</p>`);
+  if (latest) {
+    const value = latest.value !== null && latest.value !== undefined
+      ? `${escapeHtml(latest.value)}${metric.unitName ? ` ${escapeHtml(metric.unitName)}` : ''}`
+      : null;
+    if (value) parts.push(`<p><strong>Latest value:</strong> ${value}</p>`);
+    parts.push(`<p><strong>Date:</strong> ${new Date(latest.recordedAt).toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' })}</p>`);
+    if (latest.targetAction) parts.push(`<p><strong>Target:</strong> ${escapeHtml(latest.targetAction)}</p>`);
+  }
+  body.innerHTML = parts.length ? parts.join('') : '<p>No additional metric details available.</p>';
+  ui.entriesModalTitle.textContent = `${metric.name} — Info`;
   ui.entriesModal.classList.remove('hidden');
 }
 
@@ -3600,6 +3629,8 @@ ui.metricGrid.addEventListener('click', async (event) => {
       openSettingsManagement('metrics');
     } else if (action === 'last-session') {
       await openStrengthSessionDetails(metricId);
+    } else if (action === 'metric-info') {
+      await openMetricInfo(metricId);
     } else if (action === 'edit-entries') {
       await openEntriesModal(metricId);
     }
