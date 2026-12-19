@@ -2,7 +2,7 @@ import { renderMetricPicker, setMetricPickerOpen } from './metric-picker.js';
 import { mountStrengthSetEditor } from './strength-set-editor.js';
 import { summarizeWorkoutBlock, validateWorkoutPlan } from './workout-model.js';
 import { findWorkoutMetricMatches, parseWorkoutImportJson } from './workout-import.js';
-import { renderBackButton } from './back-button.js';
+import { renderBackButton, renderButton, renderIconButton } from './ui-buttons.js';
 
 const CREATE_IMPORTED_METRIC = '__create_new__';
 
@@ -266,8 +266,8 @@ export function mountWorkoutsView(root, {
         <p data-workout-import-summary>${escapeHtml(review.summary)}</p>
         <p class="${review.invalid ? '' : 'muted-text'}" data-workout-import-warning role="${review.invalid ? 'alert' : 'status'}">${escapeHtml(review.warning)}</p>
         <div class="workout-exercise-actions">
-          <button type="button" class="primary" data-workout-import-confirm ${review.invalid ? 'disabled' : ''}>Import workout</button>
-          <button type="button" class="secondary" data-workout-import-cancel>Cancel</button>
+          ${renderButton({ label: 'Import workout', variant: 'primary', attributes: { 'data-workout-import-confirm': true }, disabled: review.invalid })}
+          ${renderButton({ label: 'Cancel', attributes: { 'data-workout-import-cancel': true } })}
         </div>
       </div>
     ` : '';
@@ -278,15 +278,15 @@ export function mountWorkoutsView(root, {
         <input type="file" data-workout-import-file accept=".json,application/json" hidden />
         <div class="workout-import-json-header">
           <label for="workoutImportJson">Workout JSON</label>
-          <button type="button" class="secondary" data-workout-prompt-open>AI prompt</button>
+          ${renderButton({ label: 'AI prompt', attributes: { 'data-workout-prompt-open': true } })}
         </div>
         <textarea id="workoutImportJson" data-workout-import-json rows="10" placeholder="Paste workout JSON here..." aria-describedby="workoutImportJsonHelp">${escapeHtml(workoutImportJson)}</textarea>
         <p id="workoutImportJsonHelp" class="muted-text">Use the AI prompt for a template, then paste the chatbot's JSON response here.</p>
         ${workoutImportFileName ? `<p class="muted-text">File: ${escapeHtml(workoutImportFileName)}</p>` : ''}
         <p class="${workoutImportError ? '' : 'hidden'}" data-workout-import-error role="alert">${escapeHtml(workoutImportError)}</p>
         <div class="workout-exercise-actions">
-          <button type="button" class="primary" data-workout-import-review>Review JSON</button>
-          <button type="button" class="secondary" data-workout-import-choose>Choose JSON file</button>
+          ${renderButton({ label: 'Review JSON', variant: 'primary', attributes: { 'data-workout-import-review': true } })}
+          ${renderButton({ label: 'Choose JSON file', attributes: { 'data-workout-import-choose': true } })}
         </div>
         ${preview}
         <dialog class="workout-prompt-dialog" data-workout-prompt-dialog aria-labelledby="workoutPromptHeading">
@@ -295,8 +295,8 @@ export function mountWorkoutsView(root, {
             <p class="muted-text">Copy this prompt into a chatbot. It will ask about your needs, then produce version 1 Quantifi JSON for this importer.</p>
             <textarea data-workout-prompt readonly rows="18" aria-label="Chatbot prompt">${escapeHtml(WORKOUT_CHATBOT_PROMPT)}</textarea>
             <div class="workout-exercise-actions">
-              <button type="button" class="primary" data-workout-prompt-copy>Copy prompt</button>
-              <button type="button" class="secondary" data-workout-prompt-close>Close</button>
+              ${renderButton({ label: 'Copy prompt', variant: 'primary', attributes: { 'data-workout-prompt-copy': true } })}
+              ${renderButton({ label: 'Close', attributes: { 'data-workout-prompt-close': true } })}
             </div>
             <p data-workout-prompt-status aria-live="polite"></p>
           </div>

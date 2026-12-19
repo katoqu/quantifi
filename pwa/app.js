@@ -54,7 +54,8 @@ import {
   saveWorkoutSession,
 } from './workout-data.js';
 import { mountWorkoutsView } from './workouts-view.js';
-import { mountBackButtons, setBackButtonText } from './back-button.js';
+import { mountBackButtons, setBackButtonText } from './ui-buttons.js';
+import { renderActionButtons } from './ui-buttons.js';
 import {
   formatNutrientValue,
   filterNutritionDaysForPeriod,
@@ -1379,10 +1380,11 @@ async function renderLogs() {
                 <input type="time" class="edit-time" value="${recordedTimeStr}" required />
               </label>
             </div>
-            <div style="display: flex; gap: 8px; margin-top: 8px;">
-              <button type="submit" class="primary" style="flex: 1;">Save Changes</button>
-              <button type="button" class="secondary cancel-action" style="flex: 1;">Cancel</button>
-            </div>
+              ${renderActionButtons({
+                className: 'workout-exercise-actions',
+                primary: { label: 'Save Changes', type: 'submit', variant: 'primary', className: 'flex-action', attributes: { style: 'flex: 1;' } },
+                secondary: { label: 'Cancel', className: 'cancel-action flex-action', attributes: { style: 'flex: 1;' } },
+              })}
           </form>
         </div>
       `;
@@ -1407,10 +1409,11 @@ async function renderLogs() {
                 <input type="time" class="end-time" value="${nowTimeStr}" required />
               </label>
             </div>
-            <div style="display: flex; gap: 8px; margin-top: 8px;">
-              <button type="submit" class="primary" style="flex: 1;">Confirm End Date</button>
-              <button type="button" class="secondary cancel-action" style="flex: 1;">Cancel</button>
-            </div>
+              ${renderActionButtons({
+                className: 'workout-exercise-actions',
+                primary: { label: 'Confirm End Date', type: 'submit', variant: 'primary', attributes: { style: 'flex: 1;' } },
+                secondary: { label: 'Cancel', className: 'cancel-action', attributes: { style: 'flex: 1;' } },
+              })}
           </form>
         </div>
       `;
@@ -1435,10 +1438,11 @@ async function renderLogs() {
                 <input type="time" class="revive-time" value="${nowTimeStr}" required />
               </label>
             </div>
-            <div style="display: flex; gap: 8px; margin-top: 8px;">
-              <button type="submit" class="primary" style="flex: 1;">Confirm New Start Date</button>
-              <button type="button" class="secondary cancel-action" style="flex: 1;">Cancel</button>
-            </div>
+              ${renderActionButtons({
+                className: 'workout-exercise-actions',
+                primary: { label: 'Confirm New Start Date', type: 'submit', variant: 'primary', attributes: { style: 'flex: 1;' } },
+                secondary: { label: 'Cancel', className: 'cancel-action', attributes: { style: 'flex: 1;' } },
+              })}
           </form>
         </div>
       `;

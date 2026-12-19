@@ -1,3 +1,5 @@
+import { renderButton } from './ui-buttons.js';
+
 export function normalizeStrengthSet(loadValue, measureValue, strengthMeasure = 'reps') {
   const load = String(loadValue ?? '').trim() === '' ? null : Number(loadValue);
   if (load !== null && (!Number.isFinite(load) || load < 0)) {
@@ -64,8 +66,8 @@ export function mountStrengthSetEditor({
                 ${currentMeasure === 'duration' ? `${measureEditorLabel}${loadEditorLabel}` : `${loadEditorLabel}${measureEditorLabel}`}
               </div>
               <div style="display: flex; gap: 0.5rem; width: 100%;">
-                <button type="button" data-save-strength-set="${index}" class="primary" style="flex: 1;">Save</button>
-                <button type="button" data-cancel-strength-set class="secondary" style="flex: 1;">Cancel</button>
+                ${renderButton({ label: 'Save', variant: 'primary', attributes: { 'data-save-strength-set': index, style: 'flex: 1;' } })}
+                ${renderButton({ label: 'Cancel', attributes: { 'data-cancel-strength-set': true, style: 'flex: 1;' } })}
               </div>
             </div>
           `;
@@ -77,8 +79,8 @@ export function mountStrengthSetEditor({
               <span>${setDescription}</span>
             </div>
             <div class="strength-set-actions">
-              <button type="button" data-edit-strength-set="${index}" class="secondary">Edit</button>
-              <button type="button" data-remove-strength-set="${index}" class="secondary">Remove</button>
+              ${renderButton({ label: 'Edit', attributes: { 'data-edit-strength-set': index } })}
+              ${renderButton({ label: 'Remove', attributes: { 'data-remove-strength-set': index } })}
             </div>
           </div>
         `;
