@@ -2,6 +2,7 @@ import { renderMetricPicker, setMetricPickerOpen } from './metric-picker.js';
 import { mountStrengthSetEditor } from './strength-set-editor.js';
 import { summarizeWorkoutBlock, validateWorkoutPlan } from './workout-model.js';
 import { findWorkoutMetricMatches, parseWorkoutImportJson } from './workout-import.js';
+import { renderBackButton } from './back-button.js';
 
 const CREATE_IMPORTED_METRIC = '__create_new__';
 
@@ -155,10 +156,10 @@ export function mountWorkoutsView(root, {
 
   function renderModes() {
     if (mode === 'session') {
-      return '<button type="button" class="secondary" data-cancel-session>← Back to workouts</button>';
+      return renderBackButton('data-cancel-session');
     }
     if (mode !== 'plans') {
-      return '<button type="button" class="text-button workout-back-button" data-back-to-workouts>← Back to workouts</button>';
+      return renderBackButton('data-back-to-workouts');
     }
     return '';
   }
@@ -307,7 +308,7 @@ export function mountWorkoutsView(root, {
   function renderPlans() {
     if (showWorkoutImport) {
       return `
-        <button type="button" class="text-button workout-back-button" data-back-to-workouts>← Back to workouts</button>
+        ${renderBackButton('data-back-to-workouts')}
         ${renderWorkoutImport()}
       `;
     }
@@ -329,23 +330,26 @@ export function mountWorkoutsView(root, {
       }).join('');
       return `
         <article class="panel">
-          <div class="workout-exercise-actions">
+          <div class="workout-card-primary-actions">
             <button type="button" class="primary" data-plan-action="start" data-plan-id="${escapeHtml(plan.id)}" ${canStart ? '' : 'disabled'}>Start <strong>${escapeHtml(plan.name)}</strong></button>
+            <div class="workout-card-menu">
+              <button type="button" class="secondary workout-card-menu-toggle" data-workout-menu-toggle data-plan-id="${escapeHtml(plan.id)}" aria-expanded="false" aria-label="Actions for ${escapeHtml(plan.name)}">☰</button>
+              <div class="workout-card-menu-list hidden" data-workout-menu data-plan-id="${escapeHtml(plan.id)}">
+                <button type="button" data-workout-menu-action="edit">Edit</button>
+                <button type="button" data-workout-menu-action="review">Review</button>
+                <button type="button" data-workout-menu-action="history">History</button>
+                <button type="button" data-workout-menu-action="archive">Archive</button>
+              </div>
+            </div>
           </div>
           <ol>${exerciseLabels}</ol>
           ${outcomeLabels ? `<p><strong>Outcomes to follow</strong></p><ul>${outcomeLabels}</ul>` : ''}
-          <div class="workout-card-secondary-actions">
-            <button type="button" class="secondary" data-plan-action="edit" data-plan-id="${escapeHtml(plan.id)}">Edit</button>
-            <button type="button" class="secondary" data-plan-action="review" data-plan-id="${escapeHtml(plan.id)}">Review</button>
-            <button type="button" class="secondary" data-plan-action="history" data-plan-id="${escapeHtml(plan.id)}">History</button>
-            <button type="button" class="secondary" data-plan-action="archive" data-plan-id="${escapeHtml(plan.id)}">Archive</button>
-          </div>
         </article>
       `;
     }).join('');
     if (planSection === 'create') {
       return `
-        <button type="button" class="text-button workout-back-button" data-back-to-workouts>← Back to workouts</button>
+        ${renderBackButton('data-back-to-workouts')}
         ${renderPlanEditor()}
       `;
     }
@@ -1120,6 +1124,28 @@ export function mountWorkoutsView(root, {
     }
   }
 
+  async function runPlanAction(plan, action) {
+    if (action === 'start') {
+      await startPlan(plan);
+    } else if (action === 'history') {
+      historyPlanId = plan.id;
+      mode = 'history';
+      render();
+    } else if (action === 'review') {
+      reviewPlanId = plan.id;
+      reviewResult = null;
+      mode = 'review';
+      render();
+    } else if (action === 'edit') {
+      beginEditPlan(plan);
+    } else if (action === 'archive') {
+      if (window.confirm(`Archive "${plan.name}"? Past workout history will be kept.`)) {
+        await archiveWorkoutPlan(plan.id);
+        await onDataChanged();
+      }
+    }
+  }
+
   document.addEventListener('scroll', updateSessionProgressPosition, { capture: true, passive: true });
   window.addEventListener('resize', updateSessionProgressPosition, { passive: true });
 
@@ -1420,29 +1446,35 @@ export function mountWorkoutsView(root, {
       return;
     }
 
+    const menuToggle = event.target.closest('[data-workout-menu-toggle]');
+    if (menuToggle) {
+      const menu = [...root.querySelectorAll('[data-workout-menu]')]
+        .find((item) => item.dataset.planId === menuToggle.dataset.planId);
+      const willOpen = menu?.classList.contains('hidden');
+      root.querySelectorAll('[data-workout-menu]').forEach((item) => item.classList.add('hidden'));
+      root.querySelectorAll('[data-workout-menu-toggle]').forEach((item) => item.setAttribute('aria-expanded', 'false'));
+      if (menu && willOpen) {
+        menu.classList.remove('hidden');
+        menuToggle.setAttribute('aria-expanded', 'true');
+      }
+      return;
+    }
+
+    const menuAction = event.target.closest('[data-workout-menu-action]');
+    if (menuAction) {
+      const menu = menuAction.closest('[data-workout-menu]');
+      const plan = plans.find((item) => item.id === menu?.dataset.planId);
+      menu?.classList.add('hidden');
+      if (!plan) return;
+      await runPlanAction(plan, menuAction.dataset.workoutMenuAction);
+      return;
+    }
+
     const planAction = event.target.closest('[data-plan-action]');
     if (planAction) {
       const plan = plans.find((item) => item.id === planAction.dataset.planId);
       if (!plan) return;
-      if (planAction.dataset.planAction === 'start') {
-        await startPlan(plan);
-      } else if (planAction.dataset.planAction === 'history') {
-        historyPlanId = plan.id;
-        mode = 'history';
-        render();
-      } else if (planAction.dataset.planAction === 'review') {
-        reviewPlanId = plan.id;
-        reviewResult = null;
-        mode = 'review';
-        render();
-      } else if (planAction.dataset.planAction === 'edit') {
-        beginEditPlan(plan);
-      } else if (planAction.dataset.planAction === 'archive') {
-        if (window.confirm(`Archive "${plan.name}"? Past workout history will be kept.`)) {
-          await archiveWorkoutPlan(plan.id);
-          await onDataChanged();
-        }
-      }
+      await runPlanAction(plan, planAction.dataset.planAction);
       return;
     }
 

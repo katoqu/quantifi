@@ -221,7 +221,7 @@ button:hover { filter: brightness(0.98); }
 }
 
 .workout-back-button {
-  margin: 0 0 8px;
+  margin-bottom: 8px;
 }
 
 .workout-card-secondary-actions {
@@ -465,6 +465,53 @@ button:hover { filter: brightness(0.98); }
 
 .workout-exercise-actions button {
   flex: 1;
+}
+
+.workout-card-primary-actions {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 44px;
+  gap: 6px;
+  align-items: start;
+  position: relative;
+}
+
+.workout-card-primary-actions > button {
+  min-height: 44px;
+}
+
+.workout-card-menu {
+  position: relative;
+}
+
+.workout-card-menu-toggle {
+  width: 44px;
+  min-height: 44px;
+  padding: 0;
+  font-size: 1.1rem;
+}
+
+.workout-card-menu-list {
+  position: absolute;
+  right: 0;
+  top: calc(100% + 4px);
+  z-index: 20;
+  width: 150px;
+  display: grid;
+  gap: 2px;
+  padding: 5px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--surface);
+  box-shadow: 0 8px 24px rgba(15, 23, 42, 0.18);
+}
+
+.workout-card-menu-list button {
+  border: 0;
+  background: transparent;
+  color: var(--text);
+  text-align: left;
+  min-height: 38px;
+  padding: 7px 9px;
 }
 
 .workout-import-json-header {

@@ -54,6 +54,7 @@ import {
   saveWorkoutSession,
 } from './workout-data.js';
 import { mountWorkoutsView } from './workouts-view.js';
+import { mountBackButtons, setBackButtonText } from './back-button.js';
 import {
   formatNutrientValue,
   filterNutritionDaysForPeriod,
@@ -232,6 +233,8 @@ const ui = {
   closeEntriesModal: document.querySelector('#closeEntriesModal'),
   modalOverlay: document.querySelector('.modal-overlay'),
 };
+
+mountBackButtons(document);
 
 let deferredPrompt = null;
 let addSelectedMetricId = null;
@@ -2037,8 +2040,7 @@ function openSettingsManagement(mode, create = false, origin = 'home') {
 
 function updateSettingsBackButton() {
   const backButton = document.querySelector('#view-settings .back-button');
-  if (!backButton) return;
-  backButton.textContent = '← Back';
+  setBackButtonText(backButton);
 }
 
 ui.homeSettingsLink.addEventListener('click', (event) => {
@@ -2059,9 +2061,7 @@ async function showFocusedView(viewName, originView = 'home') {
   focusedView.classList.add('active');
   focusedViewOrigin = originView;
   const backButton = focusedView.querySelector('.back-button');
-  if (backButton) {
-    backButton.textContent = '← Back';
-  }
+  setBackButtonText(backButton);
 
   suppressDetailsReset = true;
   focusedView.querySelectorAll('details').forEach((detail) => detail.removeAttribute('open'));
