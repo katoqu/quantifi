@@ -68,6 +68,23 @@ test('preserves fractional values on nutrition axes', () => {
   assert.match(chart, />0\.75<\/text>/);
 });
 
+test('groups nutrition trends by target direction', () => {
+  const chart = generateNutritionSvgChart([{
+    date: '2026-01-01',
+    values: { calories: 2000, protein: 130, fat: 70 },
+  }], [
+    { nutrientId: 'protein', type: 'minimum', effectiveFrom: '2026-01-01' },
+    { nutrientId: 'fat', type: 'maximum', effectiveFrom: '2026-01-01' },
+  ]);
+
+  assert.match(chart, /More of/);
+  assert.match(chart, /Stay below/);
+  assert.match(chart, /Other/);
+  assert.match(chart, /Protein/);
+  assert.match(chart, /Fat/);
+  assert.match(chart, /Calories/);
+});
+
 test('renders a no-data message for an empty period', () => {
   assert.match(generateSvgChart([], { metricKind: 'quantitative' }), /No data in this period\./);
   assert.doesNotMatch(generateSvgChart([], { metricKind: 'quantitative' }), /<svg/);

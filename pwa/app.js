@@ -306,6 +306,7 @@ let activeVizSettings = {
 };
 let activeNutritionPeriod = 'Month';
 let nutritionChartDays = [];
+let nutritionChartTargets = [];
 
 function renderMarkdown(text) {
   if (!text) return '';
@@ -702,12 +703,13 @@ async function renderNutritionTargets() {
 }
 
 async function renderNutrition() {
-  const days = await listNutritionDays();
+  const [days, targets] = await Promise.all([listNutritionDays(), listNutritionTargets()]);
   nutritionChartDays = days;
+  nutritionChartTargets = targets;
   await renderNutritionTargets();
   ui.nutritionHistory.replaceChildren();
   ui.nutritionVisibilitySettings.replaceChildren();
-  renderNutritionTrends(days);
+  renderNutritionTrends(days, targets);
 
   NUTRIENTS.forEach((nutrient) => {
     const label = document.createElement('label');
@@ -755,14 +757,15 @@ async function renderNutrition() {
   });
 }
 
-function renderNutritionTrends(days) {
+function renderNutritionTrends(days, targets = []) {
   ui.nutritionPeriodControl.querySelectorAll('.segment').forEach((button) => {
     const isActive = button.dataset.period === activeNutritionPeriod;
     button.classList.toggle('active', isActive);
     button.setAttribute('aria-pressed', String(isActive));
   });
   ui.nutritionChartContainer.innerHTML = generateNutritionSvgChart(
-    filterNutritionDaysForPeriod(days, activeNutritionPeriod)
+    filterNutritionDaysForPeriod(days, activeNutritionPeriod),
+    targets
   );
 }
 
@@ -1028,6 +1031,10 @@ function renderAddMetricSelect() {
     categories: addMetricCategories,
     selectedMetric,
     isOpen: addMetricPickerOpen,
+    actions: selectedMetric ? [
+      { action: 'settings', metricId: selectedMetric.id, icon: '✏️', title: 'Edit metric' },
+      { action: 'stats', metricId: selectedMetric.id, icon: '📊', title: 'View stats' },
+    ] : [],
   });
 }
 
@@ -1984,7 +1991,10 @@ function startCategoryCreation() {
   ui.editMetricBtn.classList.remove('active');
 }
 
-function openSettingsManagement(mode, create = false) {
+let settingsOrigin = 'home';
+let settingsOriginPending = null;
+
+function openSettingsManagement(mode, create = false, origin = 'home') {
   if (create && mode === 'metrics') startMetricCreation();
   if (create && mode === 'categories') startCategoryCreation();
   settingsCreateFocusButtonId = create
@@ -1992,7 +2002,14 @@ function openSettingsManagement(mode, create = false) {
     : null;
   settingsMode = mode;
   openManageAttributesOnSettings = true;
+  settingsOriginPending = origin;
   document.querySelector('.tab[data-view="settings"]').click();
+}
+
+function updateSettingsBackButton() {
+  const backButton = document.querySelector('#view-settings .back-button');
+  if (!backButton) return;
+  backButton.textContent = '← Back';
 }
 
 ui.homeSettingsLink.addEventListener('click', (event) => {
@@ -2003,12 +2020,19 @@ ui.homeSettingsLink.addEventListener('click', (event) => {
 ui.homeAddMetricBtn.addEventListener('click', () => openSettingsManagement('metrics', true));
 ui.homeAddCategoryBtn.addEventListener('click', () => openSettingsManagement('categories', true));
 
-async function showFocusedView(viewName) {
+let focusedViewOrigin = null;
+
+async function showFocusedView(viewName, originView = 'home') {
   ui.primaryNav.classList.add('hidden');
   ui.tabs.forEach((item) => item.classList.toggle('active', item.dataset.view === 'home'));
   ui.views.forEach((view) => view.classList.remove('active'));
   const focusedView = document.querySelector(`#view-${viewName}`);
   focusedView.classList.add('active');
+  focusedViewOrigin = originView;
+  const backButton = focusedView.querySelector('.back-button');
+  if (backButton) {
+    backButton.textContent = '← Back';
+  }
 
   suppressDetailsReset = true;
   focusedView.querySelectorAll('details').forEach((detail) => detail.removeAttribute('open'));
@@ -2020,6 +2044,12 @@ async function showFocusedView(viewName) {
 ui.tabs.forEach((tab) => {
   tab.addEventListener('click', async () => {
     ui.primaryNav.classList.remove('hidden');
+    focusedViewOrigin = null;
+    if (tab.dataset.view === 'settings') {
+      settingsOrigin = settingsOriginPending || 'home';
+      settingsOriginPending = null;
+      updateSettingsBackButton();
+    }
     if (tab.dataset.view === 'home' && currentMetricId) {
       const metrics = await listMetrics(showArchivedMetrics);
       const selectedMetric = metrics.find((metric) => metric.id === currentMetricId);
@@ -2102,8 +2132,18 @@ document.querySelectorAll('#backupDetails > summary, #defaultBehaviourDetails > 
 // Back button handler
 document.querySelectorAll('.back-button').forEach((btn) => {
   btn.addEventListener('click', () => {
-    const homeTab = document.querySelector('.tab[data-view="home"]');
-    if (homeTab) homeTab.click();
+    const activeView = document.querySelector('.view.active');
+    const isFocusedView = activeView?.id === 'view-add' || activeView?.id === 'view-stats';
+    const origin = activeView?.id === 'view-settings'
+      ? settingsOrigin
+      : (isFocusedView && focusedViewOrigin ? focusedViewOrigin : 'home');
+    if (origin === 'add') {
+      showFocusedView('add', 'home');
+      return;
+    }
+    const originTab = document.querySelector(`.tab[data-view="${origin}"]`);
+    if (originTab) originTab.click();
+    else document.querySelector('.tab[data-view="home"]')?.click();
   });
 });
 
@@ -2126,7 +2166,29 @@ ui.metricSelectSearch.addEventListener('keydown', (event) => {
   }
 });
 
-ui.addSelectedMetric.addEventListener('click', () => {
+ui.addSelectedMetric.addEventListener('click', async (event) => {
+  const actionButton = event.target.closest('[data-add-metric-action]');
+  if (actionButton) {
+    event.stopPropagation();
+    const metricId = actionButton.dataset.metricId;
+    if (actionButton.dataset.addMetricAction === 'settings') {
+      isAddingMetric = false;
+      isEditingMetric = true;
+      selectedMetricForEdit = metricId;
+      metricSearchTerm = '';
+      const metrics = await listMetrics(true);
+      ui.metricSearch.value = metrics.find((metric) => metric.id === metricId)?.name || '';
+      openSettingsManagement('metrics', false, 'add');
+    } else if (actionButton.dataset.addMetricAction === 'stats') {
+      activeFilters.stats = 'Recent';
+      selectMetric(metricId);
+      statsMetricSearchTerm = '';
+      ui.statsMetricSearch.value = '';
+      statsMetricPickerOpen = false;
+      await showFocusedView('stats', 'add');
+    }
+    return;
+  }
   addMetricPickerOpen = !addMetricPickerOpen;
   renderAddMetricSelect();
   if (addMetricPickerOpen) ui.metricSelectSearch.focus();
@@ -3244,7 +3306,7 @@ ui.nutritionPeriodControl.addEventListener('click', (event) => {
   const button = event.target.closest('.segment');
   if (!button) return;
   activeNutritionPeriod = button.dataset.period;
-  renderNutritionTrends(nutritionChartDays);
+  renderNutritionTrends(nutritionChartDays, nutritionChartTargets);
 });
 
 ui.nutritionChartContainer.addEventListener('click', (event) => {
@@ -3406,7 +3468,7 @@ ui.importFile.addEventListener('change', async (event) => {
   await renderAll();
   alert(`Import complete. ${summary.entries} entries, ${summary.changes} changes, ${summary.workoutPlans} workout plans, ${summary.workoutSessions} workout sessions, and ${summary.nutritionTargets} nutrition targets imported; ${summary.metrics} new metrics created. Matching metrics were reused where possible.`);
 
-  await showFocusedView('stats');
+  await showFocusedView('stats', 'home');
 });
 
 if ('serviceWorker' in navigator) {
@@ -3506,7 +3568,7 @@ ui.metricGrid.addEventListener('click', async (event) => {
       await renderMetricDropdown();
       ui.metricSelect.value = metricId;
       await syncAddFormMode();
-      await showFocusedView('add');
+      await showFocusedView('add', 'home');
     } else if (action === 'nutrition') {
       const nutritionTab = document.querySelector('.tab[data-view="nutrition"]');
       if (nutritionTab) {
@@ -3527,7 +3589,7 @@ ui.metricGrid.addEventListener('click', async (event) => {
         homeSearchTerm = metric.name.toLowerCase();
         updateHomeSearchClearButton();
       }
-      await showFocusedView('stats');
+      await showFocusedView('stats', 'home');
     } else if (action === 'settings') {
       isAddingMetric = false;
       isEditingMetric = true;

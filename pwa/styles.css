@@ -829,6 +829,22 @@ textarea {
   min-height: 30px;
   align-items: center;
   min-width: 0;
+  gap: 0;
+}
+
+.selected-metric-indicator .add-metric-action {
+   flex: 0 0 auto;
+   width: 32px;
+   min-height: 32px;
+   height: 32px;
+}
+
+.selected-metric-indicator .add-metric-action[data-add-metric-action="settings"] {
+  margin-left: 32px;
+}
+
+.selected-metric-indicator .add-metric-action[data-add-metric-action="stats"] {
+  margin-left: 4px;
 }
 
 .selected-metric-chip {
@@ -1748,6 +1764,11 @@ main {
   text-align: right;
 }
 
+.nutrition-trend-group-heading {
+  margin: 18px 0 4px;
+  font-size: 0.95rem;
+}
+
 .nutrition-chart-legend {
   display: flex;
   flex-wrap: wrap;
@@ -1803,6 +1824,19 @@ html[data-theme="dark"] textarea {
 html[data-theme="dark"] .item {
   background: var(--surface);
   color: var(--text);
+}
+
+html[data-theme="dark"] .panel,
+html[data-theme="dark"] .panel h3,
+html[data-theme="dark"] .panel h4,
+html[data-theme="dark"] .nutrition-record,
+html[data-theme="dark"] .nutrition-record h4,
+html[data-theme="dark"] .nutrition-value {
+  color: var(--text);
+}
+
+html[data-theme="dark"] .nutrition-value {
+  background: #334155;
 }
 
 html[data-theme="dark"] button.secondary {

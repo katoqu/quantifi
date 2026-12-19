@@ -1061,6 +1061,17 @@ export function mountWorkoutsView(root, {
       const loadInput = card.querySelector('.workout-load');
       const repsInput = card.querySelector('.workout-reps');
       const strengthMeasure = exercise.strengthMeasure || metricFor(exercise.metricId)?.strengthMeasure || 'reps';
+      const previous = entries
+        .filter((entry) => entry.metricId === exercise.metricId)
+        .sort((a, b) => new Date(b.recordedAt) - new Date(a.recordedAt))[0];
+      const previousSets = previous?.sets || [];
+      const applyPreviousSetPrefill = (setIndex) => {
+        const set = previousSets[setIndex];
+        loadInput.value = set?.loadValue ?? set?.loadKg ?? set?.load_kg ?? '';
+        repsInput.value = strengthMeasure === 'duration'
+          ? set?.durationSeconds ?? ''
+          : set?.reps ?? '';
+      };
       const editor = mountStrengthSetEditor({
         container: card.querySelector('.workout-set-list'),
         loadInput,
@@ -1072,12 +1083,14 @@ export function mountWorkoutsView(root, {
         onChange: (sets) => {
           sessionSets[index] = sets;
           updateSessionProgress();
+          applyPreviousSetPrefill(sets.length);
         },
       });
       editor.setMeasure(strengthMeasure, strengthMeasure === 'duration'
         ? exercise.targetDurationSeconds
         : exercise.targetReps);
       editor.replace(sessionSets[index] || []);
+      applyPreviousSetPrefill(sessionSets[index]?.length || 0);
     });
   }
 

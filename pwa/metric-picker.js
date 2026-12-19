@@ -11,6 +11,7 @@ export function renderMetricPicker({
   categories,
   selectedMetric,
   isOpen,
+  actions = [],
 }) {
   selectedContainer.replaceChildren();
   suggestionsContainer.replaceChildren();
@@ -37,6 +38,17 @@ export function renderMetricPicker({
     choose.textContent = 'Choose a metric';
     selectedContainer.append(choose);
   }
+  actions.forEach((action) => {
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.className = `card-pill add-metric-action ${action.className || ''}`.trim();
+    button.dataset.addMetricAction = action.action;
+    button.dataset.metricId = action.metricId || '';
+    button.title = action.title;
+    button.setAttribute('aria-label', action.title);
+    button.textContent = action.icon;
+    selectedContainer.append(button);
+  });
 
   const matchingMetrics = filterMetricsBySearch(metrics, categories, searchInput.value);
   matchingMetrics.forEach((metric) => {

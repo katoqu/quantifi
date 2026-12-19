@@ -54,7 +54,35 @@ const NUTRITION_SERIES_COLORS = {
   vegetables: '#84a92f',
 };
 
-export function generateNutritionSvgChart(days) {
+function classifyNutritionTargets(targets) {
+  const latestByNutrient = new Map();
+  [...(targets || [])].sort((a, b) => String(b.effectiveFrom || '').localeCompare(String(a.effectiveFrom || '')))
+    .forEach((target) => {
+      if (!latestByNutrient.has(target.nutrientId)) latestByNutrient.set(target.nutrientId, target);
+    });
+  const groups = { 'More of': [], 'Stay below': [], Other: [] };
+  NUTRIENTS.forEach((nutrient) => {
+    const target = latestByNutrient.get(nutrient.id);
+    if (target?.type === 'minimum') groups['More of'].push(nutrient);
+    else if (target?.type === 'maximum') groups['Stay below'].push(nutrient);
+    else groups.Other.push(nutrient);
+  });
+  return groups;
+}
+
+export function generateNutritionSvgChart(days, targets) {
+  if (days.length === 0) {
+    return '<div class="muted-text" style="text-align: center; padding: 40px;">No nutrition data in this period.</div>';
+  }
+  if (targets === undefined) return renderNutritionSvgChart(days, NUTRIENTS);
+
+  return Object.entries(classifyNutritionTargets(targets))
+    .filter(([, nutrients]) => nutrients.length)
+    .map(([title, nutrients]) => renderNutritionSvgChart(days, nutrients, title))
+    .join('');
+}
+
+function renderNutritionSvgChart(days, nutrients, groupTitle = '') {
   if (days.length === 0) {
     return '<div class="muted-text" style="text-align: center; padding: 40px;">No nutrition data in this period.</div>';
   }
@@ -75,7 +103,7 @@ export function generateNutritionSvgChart(days) {
     ? xMin + ((date.getTime() - minTime) / timeRange) * (xMax - xMin)
     : (xMin + xMax) / 2;
 
-  const valuesByNutrient = new Map(NUTRIENTS.map((nutrient) => [
+  const valuesByNutrient = new Map(nutrients.map((nutrient) => [
     nutrient.id,
     orderedDays
       .map((day, index) => ({
@@ -85,9 +113,9 @@ export function generateNutritionSvgChart(days) {
       }))
       .filter((point) => typeof point.value === 'number' && Number.isFinite(point.value)),
   ]));
-  const caloriesTicks = getNutritionAxisTicks(valuesByNutrient.get('calories').map((point) => point.value));
+  const caloriesTicks = getNutritionAxisTicks((valuesByNutrient.get('calories') || []).map((point) => point.value));
   const gramsTicks = getNutritionAxisTicks(
-    NUTRIENTS.filter((nutrient) => nutrient.id !== 'calories')
+    nutrients.filter((nutrient) => nutrient.id !== 'calories')
       .flatMap((nutrient) => valuesByNutrient.get(nutrient.id).map((point) => point.value))
   );
   const getY = (value, axis) => yMax - (value / axis.max) * (yMax - yMin);
@@ -115,7 +143,7 @@ export function generateNutritionSvgChart(days) {
     `;
   }).join('');
 
-  const seriesHtml = NUTRIENTS.map((nutrient) => {
+  const seriesHtml = nutrients.map((nutrient) => {
     const points = valuesByNutrient.get(nutrient.id);
     if (!points.length) return '';
     const axis = nutrient.id === 'calories' ? caloriesTicks : gramsTicks;
@@ -147,7 +175,7 @@ export function generateNutritionSvgChart(days) {
 
     return `<path d="${path}" fill="none" stroke="${color}" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" />${marks}`;
   }).join('');
-  const legendHtml = NUTRIENTS.map((nutrient) => `
+  const legendHtml = nutrients.map((nutrient) => `
     <span class="nutrition-chart-legend-item" role="listitem">
       <span class="nutrition-chart-legend-swatch" style="background: ${NUTRITION_SERIES_COLORS[nutrient.id]};"></span>
       ${escapeSvgText(nutrient.label)}
@@ -155,6 +183,7 @@ export function generateNutritionSvgChart(days) {
   `).join('');
 
   return `
+    ${groupTitle ? `<h3 class="nutrition-trend-group-heading">${escapeSvgText(groupTitle)}</h3>` : ''}
     <div class="nutrition-chart-summary muted-text">${orderedDays.length} days plotted</div>
     <div class="nutrition-chart-legend" role="list" aria-label="Nutrient series">${legendHtml}</div>
     <svg width="100%" height="${height}" viewBox="0 0 ${width} ${height}" style="display: block; overflow: visible;" aria-labelledby="nutrition-chart-title">
