@@ -299,7 +299,6 @@
             <nav id="nutritionMoreNav" class="workflow-subsection-switch" aria-label="More nutrition sections">
               <button type="button" class="active" data-nutrition-more-button="targets" aria-pressed="true" aria-controls="nutritionTargetsSection">Targets</button>
               <button type="button" data-nutrition-more-button="history" aria-pressed="false" aria-controls="nutritionHistorySection">History</button>
-              <button type="button" data-nutrition-more-button="display" aria-pressed="false" aria-controls="nutritionDisplaySection">Display</button>
             </nav>
 
           <div id="nutritionTargetsSection" class="panel nutrition-section" data-nutrition-section="targets">
@@ -356,10 +355,6 @@
             <div id="nutritionHistory" class="nutrition-record-list"></div>
           </div>
 
-          <div id="nutritionDisplaySection" class="panel nutrition-section hidden" data-nutrition-section="display">
-            <p class="muted-text">Choose which nutrient metric cards appear on Home and in Nutrition. Hidden nutrients remain tracked.</p>
-            <div id="nutritionVisibilitySettings" class="nutrition-visibility-settings"></div>
-          </div>
           </div>
         </section>
 
@@ -535,6 +530,16 @@
                 <button id="exportButton" class="secondary" type="button">Export CSV</button>
                 <button id="importButton" class="secondary" type="button">Import CSV</button>
                 <input id="importFile" type="file" accept=".csv" hidden />
+              </div>
+            </details>
+          </div>
+
+          <div class="panel collapsible-container">
+            <details id="homeNutrientCardsDetails" class="collapsible">
+              <summary><h2>Home nutrient cards</h2><span class="collapse-indicator">▶</span></summary>
+              <div class="settings-panel">
+                <p class="muted-text">Choose nutrient cards shown on Home. Hidden nutrients remain tracked and are still available in Nutrition.</p>
+                <div id="nutritionVisibilitySettings" class="nutrition-visibility-settings"></div>
               </div>
             </details>
           </div>

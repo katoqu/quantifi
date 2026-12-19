@@ -843,7 +843,7 @@ function setWorkflowSection(viewName, sectionAttribute, buttonAttribute, selecte
 }
 
 function setNutritionSection(section) {
-  const moreSections = ['targets', 'history', 'display'];
+  const moreSections = ['targets', 'history'];
   const page = moreSections.includes(section) ? 'more' : section;
   const moreSection = moreSections.includes(section) ? section : 'targets';
   setWorkflowSection('nutrition', 'data-nutrition-page', 'data-nutrition-page-button', page);
