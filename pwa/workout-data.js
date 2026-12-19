@@ -16,7 +16,15 @@ export async function listWorkoutPlans({ includeArchived = false } = {}) {
   return new Promise((resolve, reject) => {
     request.onsuccess = () => {
       const plans = request.result || [];
-      resolve(includeArchived ? plans : plans.filter((plan) => !plan.isArchived));
+      const orderedPlans = plans.slice().sort((a, b) => {
+        const aIndex = Number.isFinite(a.sortIndex) ? a.sortIndex : null;
+        const bIndex = Number.isFinite(b.sortIndex) ? b.sortIndex : null;
+        if (aIndex !== null && bIndex !== null) return aIndex - bIndex;
+        if (aIndex !== null) return -1;
+        if (bIndex !== null) return 1;
+        return String(a.createdAt || '').localeCompare(String(b.createdAt || ''));
+      });
+      resolve(includeArchived ? orderedPlans : orderedPlans.filter((plan) => !plan.isArchived));
     };
     request.onerror = () => reject(request.error);
   });
@@ -33,6 +41,7 @@ export async function saveWorkoutPlan(payload) {
     isArchived: Boolean(payload.isArchived),
     createdAt: payload.createdAt || nowIso(),
     updatedAt: nowIso(),
+    ...(Number.isFinite(payload.sortIndex) ? { sortIndex: payload.sortIndex } : {}),
   };
   return new Promise((resolve, reject) => {
     store.put(record);

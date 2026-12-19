@@ -47,7 +47,12 @@ export function validateWorkoutPlan(plan) {
     return { metricId, direction };
   });
 
-  return { name, exercises: normalizedExercises, outcomeMetrics: normalizedOutcomes };
+  return {
+    name,
+    exercises: normalizedExercises,
+    outcomeMetrics: normalizedOutcomes,
+    ...(Number.isFinite(Number(plan.sortIndex)) ? { sortIndex: Number(plan.sortIndex) } : {}),
+  };
 }
 
 function getEntryBestEstimatedOneRepMax(entry) {

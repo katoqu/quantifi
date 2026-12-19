@@ -98,6 +98,15 @@ test('requires a valid block and reports insufficient outcome readings', () => {
   );
 });
 
+test('preserves a valid workout sort index', () => {
+  const plan = validateWorkoutPlan({
+    name: 'Upper',
+    sortIndex: '2',
+    exercises: [{ metricId: 'bench', targetSets: 3, targetReps: 8 }],
+  });
+  assert.equal(plan.sortIndex, 2);
+});
+
 test('validates duration targets and summarizes best hold across a workout block', () => {
   const plan = validateWorkoutPlan({
     name: 'Core',

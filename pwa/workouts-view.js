@@ -313,7 +313,9 @@ export function mountWorkoutsView(root, {
       `;
     }
 
-    const planCards = plans.filter((plan) => !plan.isArchived).map((plan) => {
+    const activePlans = plans.filter((plan) => !plan.isArchived);
+    const planCards = activePlans.map((plan) => {
+      const planIndex = activePlans.findIndex((item) => item.id === plan.id);
       const canStart = plan.exercises.every((exercise) => metricFor(exercise.metricId));
       const exerciseLabels = plan.exercises.map((exercise) => {
         const metric = metricFor(exercise.metricId);
@@ -338,6 +340,8 @@ export function mountWorkoutsView(root, {
                 <button type="button" data-workout-menu-action="edit">Edit</button>
                 <button type="button" data-workout-menu-action="review">Review</button>
                 <button type="button" data-workout-menu-action="history">History</button>
+                <button type="button" data-workout-menu-action="move-up" ${planIndex === 0 ? 'disabled' : ''}>Move up</button>
+                <button type="button" data-workout-menu-action="move-down" ${planIndex === activePlans.length - 1 ? 'disabled' : ''}>Move down</button>
                 <button type="button" data-workout-menu-action="archive">Archive</button>
               </div>
             </div>
@@ -1138,6 +1142,14 @@ export function mountWorkoutsView(root, {
       render();
     } else if (action === 'edit') {
       beginEditPlan(plan);
+    } else if (action === 'move-up' || action === 'move-down') {
+      const activePlans = plans.filter((item) => !item.isArchived);
+      const currentIndex = activePlans.findIndex((item) => item.id === plan.id);
+      const targetIndex = action === 'move-up' ? currentIndex - 1 : currentIndex + 1;
+      if (targetIndex < 0 || targetIndex >= activePlans.length) return;
+      [activePlans[currentIndex], activePlans[targetIndex]] = [activePlans[targetIndex], activePlans[currentIndex]];
+      await Promise.all(activePlans.map((item, index) => saveWorkoutPlan({ ...item, sortIndex: index })));
+      await onDataChanged();
     } else if (action === 'archive') {
       if (window.confirm(`Archive "${plan.name}"? Past workout history will be kept.`)) {
         await archiveWorkoutPlan(plan.id);
