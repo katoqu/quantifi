@@ -155,6 +155,21 @@ const ui = {
   changeList: document.querySelector('#changeList'),
   workoutApp: document.querySelector('#workoutApp'),
   nutritionJsonInput: document.querySelector('#nutritionJsonInput'),
+  nutritionTrendsHome: document.querySelector('#nutritionTrendsHome'),
+  nutritionFlowBack: document.querySelector('#nutritionFlowBack'),
+  nutritionImportChip: document.querySelector('#nutritionImportChip'),
+  nutritionMoreChip: document.querySelector('#nutritionMoreChip'),
+  nutritionMoreChooser: document.querySelector('#nutritionMoreChooser'),
+  nutritionManualChip: document.querySelector('#nutritionManualChip'),
+  nutritionTargetsChip: document.querySelector('#nutritionTargetsChip'),
+  nutritionHistoryChip: document.querySelector('#nutritionHistoryChip'),
+  nutritionAddSection: document.querySelector('#nutritionAddSection'),
+  nutritionTrendsSection: document.querySelector('#nutritionTrendsSection'),
+  nutritionMoreSection: document.querySelector('#nutritionMoreSection'),
+  nutritionTargetsSection: document.querySelector('#nutritionTargetsSection'),
+  nutritionHistorySection: document.querySelector('#nutritionHistorySection'),
+  nutritionImportSection: document.querySelector('#nutritionImportSection'),
+  nutritionManualSection: document.querySelector('#nutritionManualSection'),
   nutritionReviewJsonButton: document.querySelector('#nutritionReviewJsonButton'),
   nutritionImportButton: document.querySelector('#nutritionImportButton'),
   nutritionImportFile: document.querySelector('#nutritionImportFile'),
@@ -858,27 +873,25 @@ function setWorkflowSection(viewName, sectionAttribute, buttonAttribute, selecte
 }
 
 function setNutritionSection(section) {
-  const moreSections = ['targets', 'history'];
-  const page = moreSections.includes(section) ? 'more' : section;
-  const moreSection = moreSections.includes(section) ? section : 'targets';
-  setWorkflowSection('nutrition', 'data-nutrition-page', 'data-nutrition-page-button', page);
-  setWorkflowSection(
-    'nutrition',
-    'data-nutrition-section',
-    'data-nutrition-more-button',
-    moreSection,
-    document.querySelector('#nutritionMoreSection'),
-  );
+  const isTrends = section === 'trends';
+  const isMore = section === 'more';
+  const isTargets = section === 'targets';
+  const isHistory = section === 'history';
+  const isAdd = section === 'add';
+
+  ui.nutritionTrendsHome?.classList.toggle('hidden', !isTrends);
+  ui.nutritionAddSection?.classList.toggle('hidden', !isAdd);
+  ui.nutritionMoreSection?.classList.toggle('hidden', !(isMore || isTargets || isHistory));
+  ui.nutritionFlowBack?.classList.toggle('hidden', isTrends);
+  ui.nutritionMoreChooser?.closest('.panel')?.classList.toggle('hidden', !(isMore));
+
+  ui.nutritionTargetsSection?.classList.toggle('hidden', !isTargets);
+  ui.nutritionHistorySection?.classList.toggle('hidden', !isHistory);
 }
 
 function setNutritionAddMode(mode) {
-  setWorkflowSection(
-    'nutrition',
-    'data-nutrition-add-mode',
-    'data-nutrition-add-mode-button',
-    mode,
-    document.querySelector('#nutritionAddSection'),
-  );
+  ui.nutritionImportSection?.classList.toggle('hidden', mode !== 'import');
+  ui.nutritionManualSection?.classList.toggle('hidden', mode !== 'manual');
 }
 
 function resetEntryFormDateTime() {
@@ -2159,8 +2172,7 @@ ui.tabs.forEach((tab) => {
       await recipesView.render();
     }
     if (tab.dataset.view === 'nutrition') {
-      setNutritionSection('add');
-      setNutritionAddMode('import');
+      setNutritionSection('trends');
       await renderNutrition();
     }
     // Render Home when switching to Home tab
@@ -3346,22 +3358,25 @@ ui.nutritionImportButton.addEventListener('click', () => {
   ui.nutritionImportFile.click();
 });
 
-document.querySelector('#view-nutrition').addEventListener('click', (event) => {
-  const pageButton = event.target.closest('[data-nutrition-page-button]');
-  if (pageButton) {
-    setNutritionSection(pageButton.dataset.nutritionPageButton);
-    if (pageButton.dataset.nutritionPageButton === 'add') setNutritionAddMode('import');
-    return;
-  }
-  const moreButton = event.target.closest('[data-nutrition-more-button]');
-  if (moreButton) setNutritionSection(moreButton.dataset.nutritionMoreButton);
+ui.nutritionImportChip?.addEventListener('click', () => {
+  setNutritionSection('add');
+  setNutritionAddMode('import');
 });
-
-document.querySelector('#nutritionAddModeNav').addEventListener('click', (event) => {
-  const button = event.target.closest('[data-nutrition-add-mode-button]');
-  if (button) {
-    setNutritionAddMode(button.dataset.nutritionAddModeButton);
-  }
+ui.nutritionMoreChip?.addEventListener('click', () => {
+  setNutritionSection('more');
+});
+ui.nutritionManualChip?.addEventListener('click', () => {
+  setNutritionSection('add');
+  setNutritionAddMode('manual');
+});
+ui.nutritionTargetsChip?.addEventListener('click', () => {
+  setNutritionSection('targets');
+});
+ui.nutritionHistoryChip?.addEventListener('click', () => {
+  setNutritionSection('history');
+});
+ui.nutritionFlowBack?.addEventListener('click', () => {
+  setNutritionSection('trends');
 });
 
 ui.nutritionPeriodControl.addEventListener('click', (event) => {

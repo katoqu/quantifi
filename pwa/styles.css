@@ -265,6 +265,12 @@ button:hover { filter: brightness(0.98); }
   justify-content: flex-start;
 }
 
+.nutrition-flow-back {
+  margin-bottom: 8px;
+  width: 100%;
+  justify-content: flex-start;
+}
+
 .pill {
   border: 1px solid var(--border);
   background: var(--surface);

@@ -225,19 +225,30 @@
         </section>
 
         <section id="view-nutrition" class="view">
-          <span data-back-button></span>
-          <nav id="nutritionSectionNav" class="workflow-section-switch" aria-label="Nutrition sections">
-            <button type="button" class="active" data-nutrition-page-button="add" aria-pressed="true" aria-controls="nutritionAddSection">Add</button>
-            <button type="button" data-nutrition-page-button="trends" aria-pressed="false" aria-controls="nutritionTrendsSection">Trends</button>
-            <button type="button" data-nutrition-page-button="more" aria-pressed="false" aria-controls="nutritionMoreSection">More</button>
-          </nav>
+          <button id="nutritionFlowBack" type="button" class="secondary nutrition-flow-back hidden">← Back</button>
 
-          <div id="nutritionAddSection" class="panel nutrition-section" data-nutrition-page="add">
-            <nav id="nutritionAddModeNav" class="workflow-subsection-switch" aria-label="Nutrition entry method">
-              <button type="button" class="active" data-nutrition-add-mode-button="import" aria-pressed="true" aria-controls="nutritionImportSection">Import</button>
-              <button type="button" data-nutrition-add-mode-button="manual" aria-pressed="false" aria-controls="nutritionManualSection">Manual entry</button>
-            </nav>
+          <div id="nutritionTrendsHome">
+            <div class="panel home-create-panel">
+              <div class="home-create-toolbar">
+                <div class="home-create-actions">
+                  <button id="nutritionImportChip" class="selected-metric-chip home-create-chip" type="button">Import nutrition values</button>
+                  <button id="nutritionMoreChip" class="selected-metric-chip home-create-chip" type="button">More</button>
+                </div>
+              </div>
+            </div>
+            <div id="nutritionTrendsSection" class="panel nutrition-section" data-nutrition-page="trends">
+              <div class="segmented-control nutrition-period-control" id="nutritionPeriodControl" aria-label="Nutrition chart period">
+                <button type="button" class="segment" data-period="Week" aria-pressed="false">Week</button>
+                <button type="button" class="segment active" data-period="Month" aria-pressed="true">Month</button>
+                <button type="button" class="segment" data-period="6M" aria-pressed="false">6M</button>
+                <button type="button" class="segment" data-period="Year" aria-pressed="false">Year</button>
+                <button type="button" class="segment" data-period="All" aria-pressed="false">All</button>
+              </div>
+              <div id="nutritionChartContainer" class="chart-container nutrition-chart-container" aria-live="polite"></div>
+            </div>
+          </div>
 
+          <div id="nutritionAddSection" class="panel nutrition-section hidden" data-nutrition-page="add">
             <div id="nutritionImportSection" data-nutrition-add-mode="import">
               <label for="nutritionJsonInput">
                 Paste daily nutrition JSON
@@ -287,24 +298,17 @@
             </div>
           </div>
 
-          <div id="nutritionTrendsSection" class="panel nutrition-section hidden" data-nutrition-page="trends">
-            <div class="segmented-control nutrition-period-control" id="nutritionPeriodControl" aria-label="Nutrition chart period">
-              <button type="button" class="segment" data-period="Week" aria-pressed="false">Week</button>
-              <button type="button" class="segment active" data-period="Month" aria-pressed="true">Month</button>
-              <button type="button" class="segment" data-period="6M" aria-pressed="false">6M</button>
-              <button type="button" class="segment" data-period="Year" aria-pressed="false">Year</button>
-              <button type="button" class="segment" data-period="All" aria-pressed="false">All</button>
-            </div>
-            <div id="nutritionChartContainer" class="chart-container nutrition-chart-container" aria-live="polite"></div>
-          </div>
-
           <div id="nutritionMoreSection" class="nutrition-section hidden" data-nutrition-page="more">
-            <nav id="nutritionMoreNav" class="workflow-subsection-switch" aria-label="More nutrition sections">
-              <button type="button" class="active" data-nutrition-more-button="targets" aria-pressed="true" aria-controls="nutritionTargetsSection">Targets</button>
-              <button type="button" data-nutrition-more-button="history" aria-pressed="false" aria-controls="nutritionHistorySection">History</button>
-            </nav>
+            <div id="nutritionMoreChooser" class="panel">
+              <h2 class="workflow-card-heading">More</h2>
+              <div class="home-create-actions">
+                <button id="nutritionManualChip" class="selected-metric-chip home-create-chip" type="button">Manual entry</button>
+                <button id="nutritionTargetsChip" class="selected-metric-chip home-create-chip" type="button">Targets</button>
+                <button id="nutritionHistoryChip" class="selected-metric-chip home-create-chip" type="button">History</button>
+              </div>
+            </div>
 
-          <div id="nutritionTargetsSection" class="panel nutrition-section" data-nutrition-section="targets">
+          <div id="nutritionTargetsSection" class="panel nutrition-section hidden" data-nutrition-section="targets">
             <p class="muted-text">Targets have an effective date. Changing one keeps the previous target in history.</p>
             <div id="nutritionCurrentTargets" class="nutrition-record-list"></div>
             <form id="nutritionTargetForm" class="nutrition-target-form">
