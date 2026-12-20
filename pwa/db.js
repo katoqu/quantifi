@@ -5,9 +5,11 @@ import {
   normalizeNutritionTarget,
   RESERVED_NUTRITION_METRIC_NAMES,
 } from './nutrition.js';
+import { normalizeRecipeImport } from './recipe-model.js';
+import { DUMMY_RECIPES } from './dummy-recipes.js';
 
 const DB_NAME = 'quantifi-pwa';
-const DB_VERSION = 5;
+const DB_VERSION = 6;
 
 export const STORE_NAMES = {
   categories: 'categories',
@@ -18,6 +20,7 @@ export const STORE_NAMES = {
   workoutSessions: 'workoutSessions',
   nutritionDays: 'nutritionDays',
   nutritionTargets: 'nutritionTargets',
+  recipes: 'recipes',
 };
 
 let dbPromise;
@@ -96,6 +99,34 @@ export async function getAll(storeName) {
     request.onsuccess = () => resolve(request.result || []);
     request.onerror = () => reject(request.error);
   });
+}
+
+export async function listRecipes() {
+  const recipes = await getAll(STORE_NAMES.recipes);
+  return recipes.sort((a, b) => String(b.updatedAt || b.createdAt || '').localeCompare(
+    String(a.updatedAt || a.createdAt || '')
+  ));
+}
+
+export async function saveRecipe(payload) {
+  const normalized = normalizeRecipeImport(payload);
+  const existing = payload.id ? await getRecord(STORE_NAMES.recipes, payload.id) : null;
+  const recipe = {
+    ...normalized.recipe,
+    id: payload.id || uid(),
+    createdAt: existing?.createdAt || nowIso(),
+    updatedAt: nowIso(),
+  };
+  await putRecord(STORE_NAMES.recipes, recipe);
+  return recipe;
+}
+
+export async function seedBaseRecipes() {
+  const existing = await listRecipes();
+  const existingIds = new Set(existing.map((recipe) => recipe.id));
+  const missing = DUMMY_RECIPES.filter((recipe) => !existingIds.has(recipe.id));
+  for (const recipe of missing) await saveRecipe(recipe);
+  return missing.length > 0;
 }
 
 export async function putRecord(storeName, record) {

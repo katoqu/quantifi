@@ -25,6 +25,9 @@ import {
   updateMetric,
   updateChangeEvent,
   deleteChangeEvent,
+  listRecipes,
+  saveRecipe,
+  seedBaseRecipes,
   STORE_NAMES,
 } from './db.js';
 import {
@@ -54,6 +57,7 @@ import {
   saveWorkoutSession,
 } from './workout-data.js';
 import { mountWorkoutsView } from './workouts-view.js';
+import { mountRecipesView } from './recipes-view.js';
 import { mountBackButtons, setBackButtonText } from './ui-buttons.js';
 import { renderActionButtons } from './ui-buttons.js';
 import {
@@ -262,6 +266,10 @@ const workoutsView = mountWorkoutsView(ui.workoutApp, {
     incrementUnsavedCount();
     await renderAll();
   },
+});
+const recipesView = mountRecipesView(document.querySelector('#recipesApp'), {
+  listRecipes,
+  saveRecipe,
 });
 
 let editingEventId = null;
@@ -896,6 +904,7 @@ async function initializeDatabase() {
   ui.quickStartCard.classList.toggle('hidden', quickStartDismissed || quickStartNeverShow);
   ui.showQuickStart.classList.toggle('hidden', !quickStartDismissed || quickStartNeverShow);
   await seedBaseData();
+  await seedBaseRecipes();
   try {
     await migrateLegacyNutritionDays();
     await listNutritionMetrics();
@@ -2121,6 +2130,9 @@ ui.tabs.forEach((tab) => {
     }
     if (tab.dataset.view === 'workouts') {
       await workoutsView.render();
+    }
+    if (tab.dataset.view === 'recipes') {
+      await recipesView.render();
     }
     if (tab.dataset.view === 'nutrition') {
       setNutritionSection('add');

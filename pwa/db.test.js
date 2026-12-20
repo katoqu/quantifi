@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 
 const stores = new Map();
-for (const storeName of ['categories', 'metrics', 'entries', 'changeEvents', 'nutritionDays', 'nutritionTargets']) {
+for (const storeName of ['categories', 'metrics', 'entries', 'changeEvents', 'nutritionDays', 'nutritionTargets', 'recipes']) {
   stores.set(storeName, new Map());
 }
 
@@ -123,6 +123,19 @@ test('deletes archived metrics and their entries but refuses active metrics', as
   assert.equal(metricStore.has('archived'), false);
   assert.equal(entryStore.has('archived-entry'), false);
   assert.equal(entryStore.has('unrelated-entry'), true);
+});
+
+test('seeds the bundled dummy recipes only when the recipe store is empty', async () => {
+  stores.get('recipes').clear();
+  const { seedBaseRecipes, listRecipes } = await import('./db.js');
+
+  assert.equal(await seedBaseRecipes(), true);
+  const recipes = await listRecipes();
+  assert.equal(recipes.length, 3);
+  assert.ok(recipes.some((recipe) => recipe.name === 'Kartoffel-Lachs-Pfanne'));
+  assert.ok(recipes.some((recipe) => recipe.name === 'Rotes Linsen-Curry'));
+  assert.ok(recipes.some((recipe) => recipe.name === 'Haferflocken-Apfel-Auflauf'));
+  assert.equal(await seedBaseRecipes(), false);
 });
 
 test('saves grouped workout entries and includes plans and sessions in CSV backups', async () => {
