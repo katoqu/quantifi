@@ -85,7 +85,11 @@ const ui = {
   showQuickStart: document.querySelector('#showQuickStart'),
   homeAddMetricBtn: document.querySelector('#homeAddMetricBtn'),
   homeAddCategoryBtn: document.querySelector('#homeAddCategoryBtn'),
-  homeSettingsLink: document.querySelector('#homeSettingsLink'),
+  homeManageAttributesBtn: document.querySelector('#homeManageAttributesBtn'),
+  homeManageChooser: document.querySelector('#homeManageChooser'),
+  homeManageMetricBtn: document.querySelector('#homeManageMetricBtn'),
+  homeManageCategoryBtn: document.querySelector('#homeManageCategoryBtn'),
+  homeManagementHeading: document.querySelector('#homeManagementHeading'),
   manageAttributesDetails: document.querySelector('#manageAttributesDetails'),
   homeSearchClear: document.querySelector('#homeSearchClear'),
   homeSearchExpand: document.querySelector('#homeSearchExpand'),
@@ -210,8 +214,6 @@ const ui = {
   dateTimeFields: document.querySelector('#dateTimeFields'),
   targetActionPills: document.querySelector('#targetActionPills'),
   homeSearch: document.querySelector('#homeSearch'),
-  showCategoriesBtn: document.querySelector('#showCategoriesBtn'),
-  showMetricsBtn: document.querySelector('#showMetricsBtn'),
   settingsCategoriesPanel: document.querySelector('#settingsCategoriesPanel'),
   settingsMetricsPanel: document.querySelector('#settingsMetricsPanel'),
   showArchivedMetricsToggle: document.querySelector('#showArchivedMetricsToggle'),
@@ -288,7 +290,6 @@ const expandedHomeCategories = new Set();
 let homeSearchTerm = '';
 let homeSearchOptions = [];
 let homeSearchSuggestionsOpen = false;
-let openManageAttributesOnSettings = false;
 let addMetricSearchTerm = '';
 let statsMetricSearchTerm = '';
 let statsComparisonSearchTerm = '';
@@ -1827,23 +1828,9 @@ let currentMetricId = null;
 let suppressDetailsReset = false;
 let settingsMode = 'categories';
 let entriesModalActionId = 0;
-let settingsCreateFocusButtonId = null;
 
 function updateSettingsSectionAvailability() {
-  const manageAttributes = document.querySelector('#manageAttributesDetails');
-  const exclusiveSections = [
-    document.querySelector('#backupDetails'),
-    document.querySelector('#defaultBehaviourDetails'),
-  ];
-  if (!manageAttributes) return;
-
-  const isManagingAttributes = manageAttributes.open;
-  exclusiveSections.forEach((section) => {
-    if (!section) return;
-    section.classList.toggle('section-disabled', isManagingAttributes);
-    section.querySelector('summary')?.setAttribute('aria-disabled', String(isManagingAttributes));
-    if (isManagingAttributes) section.open = false;
-  });
+  return;
 }
 
 function activateSettingsMode(mode) {
@@ -1854,24 +1841,6 @@ function activateSettingsMode(mode) {
   if (ui.settingsMetricsPanel) {
     ui.settingsMetricsPanel.classList.toggle('hidden', mode !== 'metrics');
   }
-  if (ui.showCategoriesBtn && ui.showMetricsBtn) {
-    ui.showCategoriesBtn.classList.toggle('active', mode === 'categories');
-    ui.showMetricsBtn.classList.toggle('active', mode === 'metrics');
-  }
-}
-
-if (ui.showCategoriesBtn) {
-  ui.showCategoriesBtn.addEventListener('click', async () => {
-    activateSettingsMode('categories');
-    renderSettings();
-  });
-}
-
-if (ui.showMetricsBtn) {
-  ui.showMetricsBtn.addEventListener('click', async () => {
-    activateSettingsMode('metrics');
-    renderSettings();
-  });
 }
 
 ui.showArchivedMetricsToggle.addEventListener('change', async () => {
@@ -2038,19 +2007,74 @@ function startCategoryCreation() {
   ui.editMetricBtn.classList.remove('active');
 }
 
-let settingsOrigin = 'home';
-let settingsOriginPending = null;
+let homeManagementContext = null;
 
-function openSettingsManagement(mode, create = false, origin = 'home') {
+function resetHomeManagementState() {
+  isAddingMetric = false;
+  isEditingMetric = false;
+  selectedMetricForEdit = null;
+  metricSearchTerm = '';
+  ui.metricSearch.value = '';
+  isAddingCategory = false;
+  isEditingCategory = false;
+  selectedCategoryForEdit = null;
+  categorySearchTerm = '';
+  ui.categorySearch.value = '';
+}
+
+function configureHomeManagementView() {
+  const chooser = ui.homeManageChooser;
+  const details = ui.manageAttributesDetails;
+  if (!chooser || !details) return;
+
+  const isChooser = homeManagementContext === 'chooser';
+  chooser.classList.toggle('hidden', !isChooser);
+  details.querySelector('#settingsCategoriesPanel')?.classList.toggle('hidden',
+    isChooser || !['create-category', 'manage-category'].includes(homeManagementContext));
+  details.querySelector('#settingsMetricsPanel')?.classList.toggle('hidden',
+    isChooser || !['create-metric', 'manage-metric'].includes(homeManagementContext));
+
+  if (isChooser) {
+    ui.homeManagementHeading.textContent = 'Manage';
+    return;
+  }
+
+  const headings = {
+    'create-metric': 'New metric',
+    'create-category': 'New category',
+    'manage-metric': 'Manage metric',
+    'manage-category': 'Manage category',
+  };
+  ui.homeManagementHeading.textContent = headings[homeManagementContext] || 'Manage metrics & categories';
+  details.querySelector('.category-actions')?.classList.add('hidden');
+  details.querySelector('.metric-actions')?.classList.add('hidden');
+}
+
+async function openHomeManagement(mode, create = false, origin = 'home', reset = false) {
+  if (reset) {
+    resetHomeManagementState();
+  }
   if (create && mode === 'metrics') startMetricCreation();
   if (create && mode === 'categories') startCategoryCreation();
-  settingsCreateFocusButtonId = create
-    ? mode === 'metrics' ? 'addMetricBtn' : 'addCategoryBtn'
-    : null;
   settingsMode = mode;
-  openManageAttributesOnSettings = true;
-  settingsOriginPending = origin;
-  document.querySelector('.tab[data-view="settings"]').click();
+  if (reset) {
+    if (mode === 'metrics') {
+      isEditingMetric = true;
+      ui.metricEditForm.style.display = 'grid';
+      ui.metricForm.style.display = 'none';
+    } else {
+      isEditingCategory = true;
+      ui.categoryEditForm.style.display = 'grid';
+      ui.categoryEditFields.style.display = 'none';
+      ui.categoryForm.style.display = 'none';
+    }
+  }
+  homeManagementContext = create
+    ? (mode === 'metrics' ? 'create-metric' : 'create-category')
+    : `manage-${mode === 'metrics' ? 'metric' : 'category'}`;
+  await showFocusedView('home-management', origin);
+  await renderSettings();
+  configureHomeManagementView();
 }
 
 function updateSettingsBackButton() {
@@ -2058,13 +2082,26 @@ function updateSettingsBackButton() {
   setBackButtonText(backButton);
 }
 
-ui.homeSettingsLink.addEventListener('click', (event) => {
-  event.preventDefault();
-  openSettingsManagement(settingsMode);
+ui.homeAddMetricBtn.addEventListener('click', () => {
+  openHomeManagement('metrics', true);
 });
-
-ui.homeAddMetricBtn.addEventListener('click', () => openSettingsManagement('metrics', true));
-ui.homeAddCategoryBtn.addEventListener('click', () => openSettingsManagement('categories', true));
+ui.homeAddCategoryBtn.addEventListener('click', () => {
+  openHomeManagement('categories', true);
+});
+ui.homeManageAttributesBtn.addEventListener('click', async () => {
+  resetHomeManagementState();
+  homeManagementContext = 'chooser';
+  settingsMode = 'categories';
+  await showFocusedView('home-management', 'home');
+  await renderSettings();
+  configureHomeManagementView();
+});
+ui.homeManageMetricBtn.addEventListener('click', () => {
+  openHomeManagement('metrics', false, 'home', true);
+});
+ui.homeManageCategoryBtn.addEventListener('click', () => {
+  openHomeManagement('categories', false, 'home', true);
+});
 
 let focusedViewOrigin = null;
 
@@ -2089,11 +2126,7 @@ ui.tabs.forEach((tab) => {
   tab.addEventListener('click', async () => {
     ui.primaryNav.classList.remove('hidden');
     focusedViewOrigin = null;
-    if (tab.dataset.view === 'settings') {
-      settingsOrigin = settingsOriginPending || 'home';
-      settingsOriginPending = null;
-      updateSettingsBackButton();
-    }
+    if (tab.dataset.view === 'settings') updateSettingsBackButton();
     if (tab.dataset.view === 'home' && currentMetricId) {
       const metrics = await listMetrics(showArchivedMetrics);
       const selectedMetric = metrics.find((metric) => metric.id === currentMetricId);
@@ -2116,19 +2149,8 @@ ui.tabs.forEach((tab) => {
     });
     suppressDetailsReset = false;
     if (tab.dataset.view === 'settings') updateSettingsSectionAvailability();
-    if (tab.dataset.view === 'settings' && openManageAttributesOnSettings) {
-      ui.manageAttributesDetails.open = true;
-      openManageAttributesOnSettings = false;
-    }
     if (tab.dataset.view === 'settings') {
-      activateSettingsMode(settingsMode);
-      await renderSettings();
-      if (settingsCreateFocusButtonId) {
-        const button = document.getElementById(settingsCreateFocusButtonId);
-        settingsCreateFocusButtonId = null;
-        button?.scrollIntoView({ behavior: 'smooth', block: 'center' });
-        button?.focus({ preventScroll: true });
-      }
+      updateSettingsBackButton();
     }
     if (tab.dataset.view === 'workouts') {
       await workoutsView.render();
@@ -2162,17 +2184,6 @@ document.querySelectorAll('details').forEach((detail) => {
         });
       }
     }
-    if (['manageAttributesDetails', 'backupDetails', 'defaultBehaviourDetails'].includes(detail.id)) {
-      updateSettingsSectionAvailability();
-    }
-  });
-});
-
-document.querySelectorAll('#backupDetails > summary, #defaultBehaviourDetails > summary').forEach((summary) => {
-  summary.addEventListener('click', (event) => {
-    if (document.querySelector('#manageAttributesDetails')?.open) {
-      event.preventDefault();
-    }
   });
 });
 
@@ -2180,9 +2191,13 @@ document.querySelectorAll('#backupDetails > summary, #defaultBehaviourDetails > 
 document.querySelectorAll('.back-button').forEach((btn) => {
   btn.addEventListener('click', () => {
     const activeView = document.querySelector('.view.active');
-    const isFocusedView = activeView?.id === 'view-add' || activeView?.id === 'view-stats';
+    if (activeView?.id === 'view-home-management') {
+      document.querySelector('.tab[data-view="home"]')?.click();
+      return;
+    }
+    const isFocusedView = ['view-add', 'view-stats', 'view-home-management'].includes(activeView?.id);
     const origin = activeView?.id === 'view-settings'
-      ? settingsOrigin
+      ? 'home'
       : (isFocusedView && focusedViewOrigin ? focusedViewOrigin : 'home');
     if (origin === 'add') {
       showFocusedView('add', 'home');
@@ -2225,7 +2240,7 @@ ui.addSelectedMetric.addEventListener('click', async (event) => {
       metricSearchTerm = '';
       const metrics = await listMetrics(true);
       ui.metricSearch.value = metrics.find((metric) => metric.id === metricId)?.name || '';
-      openSettingsManagement('metrics', false, 'add');
+      openHomeManagement('metrics', false, 'add', true);
     } else if (actionButton.dataset.addMetricAction === 'stats') {
       activeFilters.stats = 'Recent';
       selectMetric(metricId);
@@ -3644,7 +3659,7 @@ ui.metricGrid.addEventListener('click', async (event) => {
       metricSearchTerm = '';
       const metrics = await listMetrics(true);
       ui.metricSearch.value = metrics.find((metric) => metric.id === metricId)?.name || '';
-      openSettingsManagement('metrics');
+      openHomeManagement('metrics', false, 'home', true);
     } else if (action === 'last-session') {
       await openStrengthSessionDetails(metricId);
     } else if (action === 'metric-info') {
