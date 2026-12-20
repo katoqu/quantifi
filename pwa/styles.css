@@ -3,6 +3,7 @@
   --surface: #ffffff;
   --border: #dbe3ef;
   --text: #0f172a;
+  --text-secondary: #475569;
   --muted: #64748b;
   --primary: #2563eb;
   --primary-strong: #1d4ed8;
@@ -315,8 +316,11 @@ button:hover { filter: brightness(0.98); }
 }
 
 .workflow-card-heading {
-  margin: 0 0 12px;
-  font-size: 1rem;
+  margin: 0 0 14px;
+  color: var(--text);
+  font-size: 1.25rem;
+  font-weight: 700;
+  line-height: 1.25;
 }
 
 .workflow-section-switch {
@@ -864,7 +868,14 @@ button:hover { filter: brightness(0.98); }
 label {
   display: grid;
   gap: 4px;
-  font-weight: 600;
+  color: var(--text);
+  font-weight: 650;
+}
+
+.muted-text {
+  color: var(--text-secondary);
+  font-size: 0.875rem;
+  line-height: 1.45;
 }
 
 input:not([type="checkbox"]),
@@ -2007,6 +2018,7 @@ html[data-theme="dark"] {
   --surface: #1e293b;
   --border: #334155;
   --text: #f8fafc;
+  --text-secondary: #cbd5e1;
   --muted: #94a3b8;
   --primary: #3b82f6;
   --primary-strong: #60a5fa;

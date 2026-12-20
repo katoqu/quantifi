@@ -26,7 +26,7 @@
         <button class="tab" data-view="workouts">Workouts</button>
         <button class="tab" data-view="nutrition">Nutrition</button>
         <button class="tab" data-view="recipes">Recipes</button>
-        <button class="tab" data-view="log">Changes</button>
+        <button class="tab" data-view="log">Trials</button>
         <button class="tab" data-view="settings">Settings</button>
       </nav>
 
@@ -366,14 +366,16 @@
         </section>
 
         <section id="view-log" class="view">
-          <span data-back-button></span>
-          <nav id="changeSectionNav" class="workflow-section-switch" aria-label="Change sections">
-            <button type="button" class="active" data-change-section-button="add" aria-pressed="true" aria-controls="changeAddSection">Add change</button>
-            <button type="button" data-change-section-button="history" aria-pressed="false" aria-controls="changeHistorySection">History</button>
-          </nav>
+          <div class="panel home-create-panel">
+            <div class="home-create-toolbar">
+              <div class="home-create-actions">
+                <button id="newTrialChip" class="selected-metric-chip home-create-chip" type="button">New trial</button>
+              </div>
+            </div>
+          </div>
 
-          <div id="changeAddSection" class="panel change-section" data-change-section="add">
-            <h2 class="workflow-card-heading">Add a change</h2>
+          <div id="changeAddSection" class="panel change-section hidden" data-change-section="add">
+            <h2 class="workflow-card-heading">Add a trial</h2>
             <form id="changeForm" class="stacked-form">
                 <label>
                   Category
@@ -397,15 +399,15 @@
                     <input type="time" id="changeTime" required />
                   </label>
                 </div>
-                <button type="submit" class="primary">Add Change</button>
+                <button type="submit" class="primary">Add trial</button>
             </form>
           </div>
 
-          <div id="changeHistorySection" class="panel change-section hidden" data-change-section="history">
+          <div id="changeHistorySection" class="panel change-section" data-change-section="history">
             <div class="section-title-row">
-              <h2 class="workflow-card-heading">Changes</h2>
+              <h2 class="workflow-card-heading">Trials</h2>
               <label class="checkbox-label change-archived-toggle">
-                <input type="checkbox" id="logShowArchived" /> Archived
+                <input type="checkbox" id="logShowArchived" /> Ended
               </label>
             </div>
             <div id="changeList" class="list"></div>

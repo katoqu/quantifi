@@ -1378,7 +1378,7 @@ async function renderLogs() {
     if (isEditing) {
       return `
         <div class="item edit-mode" style="padding: 12px; border: 1px solid var(--primary); border-radius: 8px; margin-bottom: 8px;">
-          <strong>Edit Change</strong>
+          <strong>Edit trial</strong>
           <form class="stacked-form" data-edit-form-id="${event.id}" style="margin-top: 8px;">
             <label>
               Category
@@ -1407,7 +1407,7 @@ async function renderLogs() {
             </div>
               ${renderActionButtons({
                 className: 'workout-exercise-actions',
-                primary: { label: 'Save Changes', type: 'submit', variant: 'primary', className: 'flex-action', attributes: { style: 'flex: 1;' } },
+                primary: { label: 'Save trial', type: 'submit', variant: 'primary', className: 'flex-action', attributes: { style: 'flex: 1;' } },
                 secondary: { label: 'Cancel', className: 'cancel-action flex-action', attributes: { style: 'flex: 1;' } },
               })}
           </form>
@@ -1421,8 +1421,8 @@ async function renderLogs() {
       const nowTimeStr = now.toTimeString().slice(0, 5);
       return `
         <div class="item edit-mode" style="padding: 12px; border: 1px solid var(--primary); border-radius: 8px; margin-bottom: 8px;">
-          <strong>End Change</strong>
-          <p style="font-size: 0.85rem; color: var(--muted); margin: 4px 0 8px 0;">Pick the date/time when this change ended.</p>
+          <strong>End trial</strong>
+          <p style="font-size: 0.85rem; color: var(--muted); margin: 4px 0 8px 0;">Pick the date/time when this trial ended.</p>
           <form class="stacked-form" data-end-form-id="${event.id}">
             <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 8px;">
               <label>
@@ -1450,8 +1450,8 @@ async function renderLogs() {
       const nowTimeStr = now.toTimeString().slice(0, 5);
       return `
         <div class="item edit-mode" style="padding: 12px; border: 1px solid var(--primary); border-radius: 8px; margin-bottom: 8px;">
-          <strong>Restart Change</strong>
-          <p style="font-size: 0.85rem; color: var(--muted); margin: 4px 0 8px 0;">Pick a new start date/time to restart this change.</p>
+          <strong>Restart trial</strong>
+          <p style="font-size: 0.85rem; color: var(--muted); margin: 4px 0 8px 0;">Pick a new start date/time to restart this trial.</p>
           <form class="stacked-form" data-revive-form-id="${event.id}">
             <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 8px;">
               <label>
@@ -1487,7 +1487,7 @@ async function renderLogs() {
       ? `Category: ${categoryLabel} | Started: ${startStr} | Ended: ${endStr}`
       : `Category: ${categoryLabel} | Started: ${startStr}`;
 
-    const displayedTitle = event.isArchived ? `[Archived] ${event.title}` : event.title;
+    const displayedTitle = event.isArchived ? `[Ended] ${event.title}` : event.title;
 
     return `
       <details class="routine-item" style="margin-bottom: 8px;">
@@ -1502,8 +1502,8 @@ async function renderLogs() {
           <div style="margin-bottom: 10px;"><small style="color: var(--muted); font-weight: 500;">${metadataStr}</small></div>
           <div style="display: flex; gap: 6px;">
           ${event.isArchived 
-            ? `<button type="button" data-action="revive" data-id="${event.id}" class="primary" style="flex: 1; padding: 6px 8px; min-height: 32px; font-size: 0.85rem;">Restart change</button>`
-            : `<button type="button" data-action="end" data-id="${event.id}" class="primary" style="flex: 1; padding: 6px 8px; min-height: 32px; font-size: 0.85rem;">End change</button>`
+            ? `<button type="button" data-action="revive" data-id="${event.id}" class="primary" style="flex: 1; padding: 6px 8px; min-height: 32px; font-size: 0.85rem;">Restart trial</button>`
+            : `<button type="button" data-action="end" data-id="${event.id}" class="primary" style="flex: 1; padding: 6px 8px; min-height: 32px; font-size: 0.85rem;">End trial</button>`
           }
           <button type="button" data-action="edit-event" data-id="${event.id}" style="flex: 1; padding: 6px 8px; min-height: 32px; font-size: 0.85rem;">Edit</button>
           <button type="button" data-action="delete-event" data-id="${event.id}" style="flex: 1; padding: 6px 8px; min-height: 32px; font-size: 0.85rem;" class="secondary">Delete</button>
@@ -1511,7 +1511,7 @@ async function renderLogs() {
       </div>
       </details>
     `;
-  }).join('') || '<p>No changes yet.</p>';
+  }).join('') || '<p>No trials yet.</p>';
 }
 
 function ensureEntriesTableMarkup() {
@@ -2090,10 +2090,22 @@ async function openHomeManagement(mode, create = false, origin = 'home', reset =
   configureHomeManagementView();
 }
 
+let settingsContextOrigin = null;
+
 function updateSettingsBackButton() {
   const backButton = document.querySelector('#view-settings .back-button');
   setBackButtonText(backButton);
+  backButton?.classList.toggle('hidden', !settingsContextOrigin);
 }
+
+async function openSettingsFrom(origin = 'home') {
+  settingsContextOrigin = origin;
+  await showFocusedView('settings', origin);
+  updateSettingsBackButton();
+  await renderSettings();
+}
+
+updateSettingsBackButton();
 
 ui.homeAddMetricBtn.addEventListener('click', () => {
   openHomeManagement('metrics', true);
@@ -2120,7 +2132,8 @@ let focusedViewOrigin = null;
 
 async function showFocusedView(viewName, originView = 'home') {
   ui.primaryNav.classList.add('hidden');
-  ui.tabs.forEach((item) => item.classList.toggle('active', item.dataset.view === 'home'));
+  const activeTab = viewName === 'settings' ? 'settings' : 'home';
+  ui.tabs.forEach((item) => item.classList.toggle('active', item.dataset.view === activeTab));
   ui.views.forEach((view) => view.classList.remove('active'));
   const focusedView = document.querySelector(`#view-${viewName}`);
   focusedView.classList.add('active');
@@ -2139,7 +2152,10 @@ ui.tabs.forEach((tab) => {
   tab.addEventListener('click', async () => {
     ui.primaryNav.classList.remove('hidden');
     focusedViewOrigin = null;
-    if (tab.dataset.view === 'settings') updateSettingsBackButton();
+    if (tab.dataset.view === 'settings') {
+      settingsContextOrigin = null;
+      updateSettingsBackButton();
+    }
     if (tab.dataset.view === 'home' && currentMetricId) {
       const metrics = await listMetrics(showArchivedMetrics);
       const selectedMetric = metrics.find((metric) => metric.id === currentMetricId);
@@ -2175,6 +2191,15 @@ ui.tabs.forEach((tab) => {
       setNutritionSection('trends');
       await renderNutrition();
     }
+    if (tab.dataset.view === 'log') {
+      setWorkflowSection(
+        'log',
+        'data-change-section',
+        'data-change-section-button',
+        'history',
+      );
+      await renderLogs();
+    }
     // Render Home when switching to Home tab
     if (tab.dataset.view === 'home') {
       await renderHome();
@@ -2203,6 +2228,15 @@ document.querySelectorAll('details').forEach((detail) => {
 document.querySelectorAll('.back-button').forEach((btn) => {
   btn.addEventListener('click', () => {
     const activeView = document.querySelector('.view.active');
+    if (activeView?.id === 'view-settings' && settingsContextOrigin) {
+      const origin = settingsContextOrigin;
+      settingsContextOrigin = null;
+      document.querySelector(`.tab[data-view="${origin}"]`)?.click();
+      if (!document.querySelector(`.tab[data-view="${origin}"]`)) {
+        document.querySelector('.tab[data-view="home"]')?.click();
+      }
+      return;
+    }
     if (activeView?.id === 'view-home-management') {
       document.querySelector('.tab[data-view="home"]')?.click();
       return;
@@ -3004,7 +3038,13 @@ ui.changeForm.addEventListener('submit', async (event) => {
   ui.changeForm.reset();
   resetChangeFormDateTime();
   incrementUnsavedCount();
-  renderAll();
+  await renderAll();
+  setWorkflowSection(
+    'log',
+    'data-change-section',
+    'data-change-section-button',
+    'history',
+  );
 });
 
 ui.changeList.addEventListener('click', async (event) => {
@@ -3028,7 +3068,7 @@ ui.changeList.addEventListener('click', async (event) => {
       endingEventId = null;
       renderLogs();
     } else if (action === 'delete-event') {
-      if (window.confirm('Delete this change?')) {
+      if (window.confirm('Delete this trial?')) {
         await deleteChangeEvent(eventId);
         incrementUnsavedCount();
         renderAll();
@@ -3395,16 +3435,14 @@ ui.nutritionChartContainer.addEventListener('click', (event) => {
   if (point && !wasOpen) point.classList.add('is-open');
 });
 
-document.querySelector('#changeSectionNav').addEventListener('click', (event) => {
-  const button = event.target.closest('[data-change-section-button]');
-  if (button) {
-    setWorkflowSection(
-      'log',
-      'data-change-section',
-      'data-change-section-button',
-      button.dataset.changeSectionButton,
-    );
-  }
+document.querySelector('#newTrialChip')?.addEventListener('click', () => {
+  setWorkflowSection(
+    'log',
+    'data-change-section',
+    'data-change-section-button',
+    'add',
+  );
+  ui.changeTitle.focus();
 });
 
 ui.nutritionReviewJsonButton.addEventListener('click', async () => {
@@ -3543,7 +3581,7 @@ ui.importFile.addEventListener('change', async (event) => {
   const summary = await importCsvText(text);
   resetUnsavedCount();
   await renderAll();
-  alert(`Import complete. ${summary.entries} entries, ${summary.changes} changes, ${summary.workoutPlans} workout plans, ${summary.workoutSessions} workout sessions, and ${summary.nutritionTargets} nutrition targets imported; ${summary.metrics} new metrics created. Matching metrics were reused where possible.`);
+  alert(`Import complete. ${summary.entries} entries, ${summary.changes} trials, ${summary.workoutPlans} workout plans, ${summary.workoutSessions} workout sessions, and ${summary.nutritionTargets} nutrition targets imported; ${summary.metrics} new metrics created. Matching metrics were reused where possible.`);
 
   await showFocusedView('stats', 'home');
 });
