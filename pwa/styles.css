@@ -128,6 +128,96 @@ button:hover { filter: brightness(0.98); }
   background: var(--surface);
 }
 
+.recipe-open-button {
+  margin-top: 8px;
+}
+
+.recipe-create-panel .home-create-toolbar {
+  margin-bottom: 4px;
+}
+
+.recipe-count {
+  margin: 8px 0 0;
+}
+
+.recipe-list {
+  margin-top: 12px;
+}
+
+#recipeSearch {
+  margin-top: 6px;
+}
+
+.recipe-cook-button {
+  width: 100%;
+  text-align: left;
+  white-space: normal;
+}
+
+.recipe-card .recipe-yield {
+  margin: 10px 0 4px;
+}
+
+.recipe-yield-controls {
+  display: flex;
+  align-items: end;
+  gap: 10px;
+  flex-wrap: wrap;
+  margin-top: 12px;
+}
+
+.recipe-yield-controls label {
+  display: grid;
+  gap: 4px;
+}
+
+.recipe-exact-toggle {
+  grid-auto-flow: column;
+  grid-template-columns: auto 1fr;
+  align-items: center;
+  min-height: 44px;
+}
+
+.recipe-cooking-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.4fr);
+  gap: 12px;
+  margin-top: 12px;
+}
+
+.recipe-check-row {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 10px;
+  align-items: start;
+  padding: 9px 0;
+  border-bottom: 1px solid var(--border);
+}
+
+.recipe-check-row input {
+  margin-top: 3px;
+}
+
+.recipe-warning {
+  display: inline-block;
+  margin-left: 6px;
+  color: #92400e;
+  font-size: 0.8rem;
+}
+
+.recipe-tip {
+  display: block;
+  margin-top: 5px;
+  color: var(--muted);
+  font-size: 0.9rem;
+}
+
+@media (max-width: 720px) {
+  .recipe-cooking-layout {
+    grid-template-columns: 1fr;
+  }
+}
+
 .pills-container {
   display: flex;
   gap: 8px;
