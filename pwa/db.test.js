@@ -138,6 +138,16 @@ test('seeds the bundled dummy recipes only when the recipe store is empty', asyn
   assert.equal(await seedBaseRecipes(), false);
 });
 
+test('deletes a recipe by ID', async () => {
+  const { saveRecipe, deleteRecipe, listRecipes } = await import('./db.js');
+  const recipe = await saveRecipe({
+    name: 'Delete me',
+    yield: { amount: 2, unit: 'servings' },
+  });
+  await deleteRecipe(recipe.id);
+  assert.equal((await listRecipes()).some((item) => item.id === recipe.id), false);
+});
+
 test('saves grouped workout entries and includes plans and sessions in CSV backups', async () => {
   for (const records of stores.values()) records.clear();
   const [

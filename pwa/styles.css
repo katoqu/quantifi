@@ -8,6 +8,14 @@
   --primary-strong: #1d4ed8;
   --metric-choice-bg: #d1fae5;
   --metric-choice-accent: #0f766e;
+  --chip-font-size: 0.858rem;
+  --chip-min-height: 33px;
+  --chip-padding-block: 4.4px;
+  --chip-padding-inline: 9.9px;
+  --create-chip-font-size: 0.686rem;
+  --create-chip-min-height: 26.4px;
+  --create-chip-padding-block: 3.3px;
+  --create-chip-padding-inline: 7.7px;
 }
 
 * { box-sizing: border-box; }
@@ -157,6 +165,26 @@ button:hover { filter: brightness(0.98); }
 .recipe-export-button {
   width: 100%;
   margin-top: 8px;
+}
+
+.recipe-settings-entry {
+  margin-bottom: 10px;
+}
+
+.recipe-delete-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 8px;
+}
+
+.recipe-delete-row p {
+  margin: 4px 0 0;
+}
+
+.recipe-delete-list {
+  margin-top: 12px;
 }
 
 .recipe-card .recipe-yield {
@@ -1027,16 +1055,16 @@ textarea {
 .selected-metric-chip {
   display: inline-flex;
   max-width: 100%;
-  min-height: 30px;
+  min-height: var(--chip-min-height);
   align-items: center;
   justify-content: center;
   gap: 4px;
-  padding: 4px 9px;
+  padding: var(--chip-padding-block) var(--chip-padding-inline);
   border: 1px solid var(--metric-choice-accent);
   border-radius: 999px;
   background: var(--metric-choice-accent);
   color: white;
-  font-size: 0.78rem;
+  font-size: var(--chip-font-size);
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -1352,7 +1380,6 @@ input[type="checkbox"] {
 
 .home-create-actions button {
   min-width: 0;
-  padding: 4px 9px;
   white-space: nowrap;
 }
 
@@ -1361,9 +1388,9 @@ input[type="checkbox"] {
 }
 
 .home-create-chip {
-  min-height: 24px;
-  padding: 3px 7px;
-  font-size: 0.624rem;
+  min-height: var(--create-chip-min-height);
+  padding: var(--create-chip-padding-block) var(--create-chip-padding-inline);
+  font-size: var(--create-chip-font-size);
 }
 
 .empty-state {

@@ -27,6 +27,7 @@ import {
   deleteChangeEvent,
   listRecipes,
   saveRecipe,
+  deleteRecipe,
   seedBaseRecipes,
   STORE_NAMES,
 } from './db.js';
@@ -270,6 +271,7 @@ const workoutsView = mountWorkoutsView(ui.workoutApp, {
 const recipesView = mountRecipesView(document.querySelector('#recipesApp'), {
   listRecipes,
   saveRecipe,
+  deleteRecipe,
 });
 
 let editingEventId = null;

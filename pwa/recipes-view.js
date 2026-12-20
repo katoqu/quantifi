@@ -7,6 +7,7 @@ import {
 } from './recipe-scale.js';
 import { matchesRecipeSearch } from './recipe-search.js';
 import { renderBackButton, renderButton } from './ui-buttons.js';
+import { mountRecipesSettingsView } from './recipes-settings-view.js';
 
 const escapeHtml = (value) => String(value ?? '').replace(/[&<>"']/g, (character) => ({
   '&': '&amp;',
@@ -98,7 +99,7 @@ Rules:
 Recipe to convert:
 [Paste the complete recipe here]`;
 
-export function mountRecipesView(root, { listRecipes, saveRecipe }) {
+export function mountRecipesView(root, { listRecipes, saveRecipe, deleteRecipe }) {
   let recipes = [];
   let pendingImport = null;
   let pendingImports = [];
@@ -107,6 +108,12 @@ export function mountRecipesView(root, { listRecipes, saveRecipe }) {
   let targetYield = null;
   let showExact = false;
   let duplicateRecipe = null;
+  let deleteView = null;
+
+  root.addEventListener('recipe-settings-close', () => {
+    mode = 'library';
+    renderLibrary();
+  });
 
   const progressKey = (recipeId) => `quantifi-recipe-progress-${recipeId}`;
   const loadProgress = (recipeId) => {
@@ -162,6 +169,7 @@ export function mountRecipesView(root, { listRecipes, saveRecipe }) {
           <div class="home-create-actions">
             <button type="button" class="selected-metric-chip home-create-chip" data-recipe-mode="import">Import Recipe</button>
             <button type="button" class="selected-metric-chip home-create-chip" id="recipeExportArchive">Export Archive</button>
+            <button type="button" class="selected-metric-chip home-create-chip" id="deleteRecipeSettingsChip">Delete Recipe</button>
           </div>
         </div>
       </div>
@@ -180,6 +188,11 @@ export function mountRecipesView(root, { listRecipes, saveRecipe }) {
     });
     root.querySelector('#recipeExportArchive').addEventListener('click', () => {
       downloadJson('quantifi-recipes.json', { schemaVersion: 1, recipes });
+    });
+    root.querySelector('#deleteRecipeSettingsChip').addEventListener('click', () => {
+      mode = 'delete';
+      deleteView ||= mountRecipesSettingsView(root, { listRecipes, deleteRecipe });
+      deleteView.refresh();
     });
 
     const searchInput = root.querySelector('#recipeSearch');

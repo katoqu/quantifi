@@ -121,6 +121,11 @@ export async function saveRecipe(payload) {
   return recipe;
 }
 
+export async function deleteRecipe(id) {
+  if (!id) throw new Error('A recipe ID is required.');
+  return deleteRecord(STORE_NAMES.recipes, id);
+}
+
 export async function seedBaseRecipes() {
   const existing = await listRecipes();
   const existingIds = new Set(existing.map((recipe) => recipe.id));
