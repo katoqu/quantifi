@@ -3,6 +3,7 @@ import test from 'node:test';
 import {
   normalizeRecipeImport,
   normalizeRecipeUnit,
+  parseRecipeArchiveImportJson,
   parseRecipeImportJson,
 } from './recipe-model.js';
 
@@ -45,4 +46,17 @@ test('parses JSON and applies defaults for a missing name', () => {
   }));
   assert.equal(result.recipe.name, 'Untitled recipe');
   assert.ok(result.warnings.includes('Name is missing.'));
+});
+
+test('parses a recipe archive', () => {
+  const results = parseRecipeArchiveImportJson(JSON.stringify({
+    schemaVersion: 1,
+    recipes: [
+      { name: 'One', yield: { amount: 2, unit: 'servings' } },
+      { name: 'Two', yield: { amount: 4, unit: 'servings' } },
+    ],
+  }));
+  assert.equal(results.length, 2);
+  assert.equal(results[0].recipe.name, 'One');
+  assert.equal(results[1].recipe.name, 'Two');
 });

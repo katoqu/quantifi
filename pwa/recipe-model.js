@@ -159,3 +159,16 @@ export function parseRecipeImportJson(text) {
   }
   return normalizeRecipeImport(payload);
 }
+
+export function parseRecipeArchiveImportJson(text) {
+  let parsed;
+  try {
+    parsed = JSON.parse(text);
+  } catch {
+    throw new Error('The file does not contain valid JSON.');
+  }
+  if (!Array.isArray(parsed?.recipes)) {
+    throw new Error('The archive must contain a "recipes" array.');
+  }
+  return parsed.recipes.map((recipe) => normalizeRecipeImport(recipe));
+}

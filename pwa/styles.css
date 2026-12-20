@@ -154,6 +154,11 @@ button:hover { filter: brightness(0.98); }
   white-space: normal;
 }
 
+.recipe-export-button {
+  width: 100%;
+  margin-top: 8px;
+}
+
 .recipe-card .recipe-yield {
   margin: 10px 0 4px;
 }
