@@ -86,9 +86,6 @@ const ui = {
   homeAddMetricBtn: document.querySelector('#homeAddMetricBtn'),
   homeAddCategoryBtn: document.querySelector('#homeAddCategoryBtn'),
   homeManageAttributesBtn: document.querySelector('#homeManageAttributesBtn'),
-  homeManageChooser: document.querySelector('#homeManageChooser'),
-  homeManageMetricBtn: document.querySelector('#homeManageMetricBtn'),
-  homeManageCategoryBtn: document.querySelector('#homeManageCategoryBtn'),
   homeManagementHeading: document.querySelector('#homeManagementHeading'),
   manageAttributesDetails: document.querySelector('#manageAttributesDetails'),
   homeSearchClear: document.querySelector('#homeSearchClear'),
@@ -2044,27 +2041,19 @@ function resetHomeManagementState() {
 }
 
 function configureHomeManagementView() {
-  const chooser = ui.homeManageChooser;
   const details = ui.manageAttributesDetails;
-  if (!chooser || !details) return;
+  if (!details) return;
 
-  const isChooser = homeManagementContext === 'chooser';
-  chooser.classList.toggle('hidden', !isChooser);
   details.querySelector('#settingsCategoriesPanel')?.classList.toggle('hidden',
-    isChooser || !['create-category', 'manage-category'].includes(homeManagementContext));
+    !['create-category', 'manage-category'].includes(homeManagementContext));
   details.querySelector('#settingsMetricsPanel')?.classList.toggle('hidden',
-    isChooser || !['create-metric', 'manage-metric'].includes(homeManagementContext));
-
-  if (isChooser) {
-    ui.homeManagementHeading.textContent = 'Manage';
-    return;
-  }
+    !['create-metric', 'manage-metric'].includes(homeManagementContext));
 
   const headings = {
     'create-metric': 'New metric',
     'create-category': 'New category',
     'manage-metric': 'Manage metric',
-    'manage-category': 'Manage category',
+    'manage-category': 'Edit categories',
   };
   ui.homeManagementHeading.textContent = headings[homeManagementContext] || 'Manage metrics & categories';
   details.querySelector('.category-actions')?.classList.add('hidden');
@@ -2121,18 +2110,7 @@ ui.homeAddMetricBtn.addEventListener('click', () => {
 ui.homeAddCategoryBtn.addEventListener('click', () => {
   openHomeManagement('categories', true);
 });
-ui.homeManageAttributesBtn.addEventListener('click', async () => {
-  resetHomeManagementState();
-  homeManagementContext = 'chooser';
-  settingsMode = 'categories';
-  await showFocusedView('home-management', 'home');
-  await renderSettings();
-  configureHomeManagementView();
-});
-ui.homeManageMetricBtn.addEventListener('click', () => {
-  openHomeManagement('metrics', false, 'home', true);
-});
-ui.homeManageCategoryBtn.addEventListener('click', () => {
+ui.homeManageAttributesBtn.addEventListener('click', () => {
   openHomeManagement('categories', false, 'home', true);
 });
 
@@ -2294,7 +2272,7 @@ ui.addSelectedMetric.addEventListener('click', async (event) => {
       metricSearchTerm = '';
       const metrics = await listMetrics(true);
       ui.metricSearch.value = metrics.find((metric) => metric.id === metricId)?.name || '';
-      openHomeManagement('metrics', false, 'add', true);
+      openHomeManagement('metrics', false, 'add', false);
     } else if (actionButton.dataset.addMetricAction === 'stats') {
       activeFilters.stats = 'Recent';
       selectMetric(metricId);
@@ -3720,7 +3698,7 @@ ui.metricGrid.addEventListener('click', async (event) => {
       metricSearchTerm = '';
       const metrics = await listMetrics(true);
       ui.metricSearch.value = metrics.find((metric) => metric.id === metricId)?.name || '';
-      openHomeManagement('metrics', false, 'home', true);
+      openHomeManagement('metrics', false, 'home', false);
     } else if (action === 'last-session') {
       await openStrengthSessionDetails(metricId);
     } else if (action === 'metric-info') {
