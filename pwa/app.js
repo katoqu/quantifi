@@ -63,6 +63,7 @@ import {
 import { mountWorkoutsView } from './workouts-view.js';
 import { mountRecipesView } from './recipes-view.js';
 import { mountBooksView } from './books-view.js';
+import { mountNutritionView } from './nutrition-view.js';
 import { mountBackButtons, setBackButtonText } from './ui-buttons.js';
 import { renderActionButtons } from './ui-buttons.js';
 import { mountNavigationShell } from './navigation-shell.js';
@@ -326,6 +327,21 @@ const booksView = mountBooksView(document.querySelector('#booksApp'), {
   listBooks,
   saveBook,
   deleteBook,
+});
+
+const nutritionView = mountNutritionView(document.querySelector('#view-nutrition'), {
+  listNutritionDays,
+  saveNutritionDay,
+  listNutritionTargets,
+  saveNutritionTarget,
+  incrementUnsavedCount: (amount = 1) => incrementUnsavedCount(amount),
+  onDataChanged: async () => {
+    await renderAll();
+  },
+  onVisibilityChanged: async () => {
+    await nutritionView.render();
+    await renderHome();
+  },
 });
 
 let editingEventId = null;
@@ -889,12 +905,11 @@ async function initializeDatabase() {
   try {
     await migrateLegacyNutritionDays();
     await listNutritionMetrics();
-    initializeNutritionTargetForm();
   } catch (error) {
     console.error('Nutrition setup error:', error);
     window.alert(`Nutrition setup failed: ${error.message}`);
   }
-  initializeNutritionForm();
+  nutritionView.initializeForms();
   ui.nutritionDate.value = localDateString();
   resetEntryFormDateTime();
   resetChangeFormDateTime();
@@ -910,7 +925,7 @@ async function renderAll() {
   await renderSettings();
   await workoutsView.render();
   await booksView.render();
-  await renderNutrition();
+  await nutritionView.render();
 }
 
 async function syncAddFormMode() {
@@ -2113,8 +2128,8 @@ const navigationShell = mountNavigationShell({
     if (viewName === 'recipes') await recipesView.render();
     if (viewName === 'books') await booksView.render();
     if (viewName === 'nutrition') {
-      setNutritionSection('trends');
-      await renderNutrition();
+      nutritionView.setSection('trends');
+      await nutritionView.render();
     }
     if (viewName === 'log') {
       setWorkflowSection('log', 'data-change-section', 'data-change-section-button', 'history');
@@ -3263,47 +3278,6 @@ ui.importButton.addEventListener('click', () => {
   ui.importFile.click();
 });
 
-ui.nutritionImportButton.addEventListener('click', () => {
-  ui.nutritionImportFile.click();
-});
-
-ui.nutritionImportChip?.addEventListener('click', () => {
-  setNutritionSection('add');
-  setNutritionAddMode('import');
-});
-ui.nutritionMoreChip?.addEventListener('click', () => {
-  setNutritionSection('more');
-});
-ui.nutritionManualChip?.addEventListener('click', () => {
-  setNutritionSection('add');
-  setNutritionAddMode('manual');
-});
-ui.nutritionTargetsChip?.addEventListener('click', () => {
-  setNutritionSection('targets');
-});
-ui.nutritionHistoryChip?.addEventListener('click', () => {
-  setNutritionSection('history');
-});
-ui.nutritionFlowBack?.addEventListener('click', () => {
-  setNutritionSection('trends');
-});
-
-ui.nutritionPeriodControl.addEventListener('click', (event) => {
-  const button = event.target.closest('.segment');
-  if (!button) return;
-  activeNutritionPeriod = button.dataset.period;
-  renderNutritionTrends(nutritionChartDays, nutritionChartTargets);
-});
-
-ui.nutritionChartContainer.addEventListener('click', (event) => {
-  const point = event.target.closest('.chart-point');
-  const wasOpen = point?.classList.contains('is-open');
-  ui.nutritionChartContainer.querySelectorAll('.chart-point.is-open').forEach((openPoint) => {
-    openPoint.classList.remove('is-open');
-  });
-  if (point && !wasOpen) point.classList.add('is-open');
-});
-
 document.querySelector('#newTrialChip')?.addEventListener('click', () => {
   setWorkflowSection(
     'log',
@@ -3312,135 +3286,6 @@ document.querySelector('#newTrialChip')?.addEventListener('click', () => {
     'add',
   );
   ui.changeTitle.focus();
-});
-
-ui.nutritionReviewJsonButton.addEventListener('click', async () => {
-  try {
-    const parsed = parseNutritionImportJson(ui.nutritionJsonInput.value);
-    await showNutritionImportPreview(parsed);
-  } catch (error) {
-    window.alert(error.message);
-  }
-});
-
-ui.nutritionImportFile.addEventListener('change', async (event) => {
-  const file = event.target.files?.[0];
-  if (!file) return;
-  try {
-    const parsed = parseNutritionImportJson(await file.text());
-    await showNutritionImportPreview(parsed);
-  } catch (error) {
-    ui.nutritionImportFile.value = '';
-    window.alert(error.message);
-  }
-});
-
-ui.nutritionConfirmImport.addEventListener('click', async () => {
-  if (!pendingNutritionImport) return;
-  try {
-    for (const record of pendingNutritionImport.records) {
-      await saveNutritionDay(record);
-    }
-    const count = pendingNutritionImport.records.length;
-    resetNutritionImportPreview();
-    ui.nutritionJsonInput.value = '';
-    incrementUnsavedCount(count);
-    await renderAll();
-    window.alert(`Imported or updated ${count} nutrition day${count === 1 ? '' : 's'}.`);
-  } catch (error) {
-    window.alert(`Nutrition import failed: ${error.message}`);
-  }
-});
-
-ui.nutritionCancelImport.addEventListener('click', resetNutritionImportPreview);
-
-ui.nutritionVisibilitySettings.addEventListener('change', (event) => {
-  const checkbox = event.target.closest('input[data-nutrient-id]');
-  if (!checkbox) return;
-  if (checkbox.checked) visibleNutritionNutrients.add(checkbox.dataset.nutrientId);
-  else visibleNutritionNutrients.delete(checkbox.dataset.nutrientId);
-  localStorage.setItem(NUTRITION_VISIBILITY_KEY, JSON.stringify([...visibleNutritionNutrients]));
-  renderNutrition();
-  renderHome();
-});
-
-ui.nutritionHistory.addEventListener('click', async (event) => {
-  const button = event.target.closest('button[data-edit-nutrition-date]');
-  if (!button) return;
-  const day = (await listNutritionDays()).find((item) => item.date === button.dataset.editNutritionDate);
-  if (day) editNutritionDay(day);
-});
-
-ui.nutritionTargetType.addEventListener('change', updateNutritionTargetFields);
-ui.nutritionTargetNutrient.addEventListener('change', updateNutritionTargetFields);
-
-ui.nutritionTargetHistory.addEventListener('click', async (event) => {
-  const button = event.target.closest('button[data-edit-nutrition-target]');
-  if (!button) return;
-  const target = (await listNutritionTargets()).find((item) => item.id === button.dataset.editNutritionTarget);
-  if (target) editNutritionTarget(target);
-});
-
-ui.nutritionCurrentTargets.addEventListener('click', async (event) => {
-  const button = event.target.closest('button[data-edit-nutrition-target]');
-  if (!button) return;
-  const target = (await listNutritionTargets()).find((item) => item.id === button.dataset.editNutritionTarget);
-  if (target) editNutritionTarget(target);
-});
-
-ui.nutritionTargetClearButton.addEventListener('click', resetNutritionTargetForm);
-
-ui.nutritionTargetForm.addEventListener('submit', async (event) => {
-  event.preventDefault();
-  const type = ui.nutritionTargetType.value;
-  const payload = {
-    nutrientId: ui.nutritionTargetNutrient.value,
-    type,
-    value: type === 'range' || !ui.nutritionTargetValue.value.trim()
-      ? null
-      : Number(ui.nutritionTargetValue.value),
-    minValue: type !== 'range' || !ui.nutritionTargetMinValue.value.trim()
-      ? null
-      : Number(ui.nutritionTargetMinValue.value),
-    maxValue: type !== 'range' || !ui.nutritionTargetMaxValue.value.trim()
-      ? null
-      : Number(ui.nutritionTargetMaxValue.value),
-    effectiveFrom: ui.nutritionTargetEffectiveFrom.value,
-    note: ui.nutritionTargetNote.value,
-  };
-  try {
-    await saveNutritionTarget(payload);
-    incrementUnsavedCount();
-    resetNutritionTargetForm();
-    await renderAll();
-  } catch (error) {
-    window.alert(`Could not save nutrition target: ${error.message}`);
-  }
-});
-
-ui.nutritionNewDayButton.addEventListener('click', () => {
-  ui.nutritionDayForm.reset();
-  ui.nutritionDate.value = localDateString();
-  ui.nutritionEditorHeading.textContent = 'Add or edit a day';
-});
-
-ui.nutritionDayForm.addEventListener('submit', async (event) => {
-  event.preventDefault();
-  const values = {};
-  NUTRIENTS.forEach((nutrient) => {
-    const input = ui.nutritionValueFields.querySelector(`#nutrition-${nutrient.id}`);
-    values[nutrient.id] = input.value.trim() ? Number(input.value) : null;
-  });
-  try {
-    await saveNutritionDay({ date: ui.nutritionDate.value, values });
-    incrementUnsavedCount();
-    await renderAll();
-    ui.nutritionDayForm.reset();
-    ui.nutritionDate.value = localDateString();
-    ui.nutritionEditorHeading.textContent = 'Add or edit a day';
-  } catch (error) {
-    window.alert(`Could not save nutrition day: ${error.message}`);
-  }
 });
 
 ui.importFile.addEventListener('change', async (event) => {
@@ -3557,8 +3402,8 @@ ui.metricGrid.addEventListener('click', async (event) => {
       const nutritionTab = document.querySelector('.tab[data-view="nutrition"]');
       if (nutritionTab) {
         nutritionTab.click();
-        setNutritionSection('add');
-        setNutritionAddMode('manual');
+        nutritionView.setSection('add');
+        nutritionView.setAddMode('manual');
       }
     } else if (action === 'stats') {
       activeFilters.stats = 'Recent';
