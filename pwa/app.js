@@ -66,6 +66,7 @@ import { mountBooksView } from './books-view.js';
 import { mountBackButtons, setBackButtonText } from './ui-buttons.js';
 import { renderActionButtons } from './ui-buttons.js';
 import { mountNavigationShell } from './navigation-shell.js';
+import { mountBackupController } from './backup-controller.js';
 import {
   mountTabVisibilitySettings,
 } from './tab-settings.js';
@@ -266,6 +267,23 @@ const ui = {
 
 mountBackButtons(document);
 
+const backupController = mountBackupController({
+  banner: ui.backupReminderBanner,
+  countElement: ui.unsavedCount,
+  reminderExportButton: ui.backupExportButton,
+  reminderSnoozeButton: ui.backupSnoozeButton,
+  settingsExportButton: ui.exportButton,
+  exportData: exportDataAsCsv,
+});
+
+function incrementUnsavedCount(amount = 1) {
+  backupController.increment(amount);
+}
+
+function resetUnsavedCount(options) {
+  backupController.reset(options);
+}
+
 mountTabVisibilitySettings({
   tabs: ui.tabs,
   root: ui.tabVisibilitySettings,
@@ -340,14 +358,6 @@ const SHOW_ARCHIVED_METRICS_KEY = 'quantifi-show-archived-metrics';
 const QUICK_START_DISMISSED_KEY = 'quantifi-quick-start-dismissed';
 const QUICK_START_NEVER_SHOW_KEY = 'quantifi-quick-start-never-show';
 let showArchivedMetrics = localStorage.getItem(SHOW_ARCHIVED_METRICS_KEY) === 'true';
-const BACKUP_CHANGE_THRESHOLD = 10;
-const BACKUP_REMINDER_AGE_MS = 7 * 24 * 60 * 60 * 1000;
-const PWA_BACKUP_CHANGE_THRESHOLD = 25;
-const PWA_BACKUP_REMINDER_AGE_MS = 30 * 24 * 60 * 60 * 1000;
-const BACKUP_SNOOZE_MS = 3 * 24 * 60 * 60 * 1000;
-const BACKUP_BUTTON_PRESSED_AT_KEY = 'quantifi-backup-button-pressed-at';
-let backupReminderTimer = null;
-
 let activeVizSettings = {
   metricId: null,
   period: 'Month',
@@ -492,70 +502,6 @@ function setHomeSearchOptions(categories, metrics) {
   });
   homeSearchOptions = [...options.values()].sort((a, b) => a.value.localeCompare(b.value));
   renderHomeSearchSuggestions();
-}
-
-function isStandalonePwa() {
-  return window.matchMedia?.('(display-mode: standalone)').matches === true
-    || navigator.standalone === true;
-}
-
-function updateBackupBanner() {
-  const storedCount = Number(localStorage.getItem('quantifi-unsaved-count') || 0);
-  const count = Number.isFinite(storedCount) ? Math.max(0, storedCount) : 0;
-  const now = Date.now();
-  let unsavedSince = Number(localStorage.getItem('quantifi-unsaved-since') || 0);
-  if (count > 0 && !unsavedSince) {
-    unsavedSince = now;
-    localStorage.setItem('quantifi-unsaved-since', String(unsavedSince));
-  }
-  ui.unsavedCount.textContent = count;
-  const lastExportAt = Number(localStorage.getItem('quantifi-last-export-at') || 0);
-  const backupButtonPressedAt = Number(localStorage.getItem(BACKUP_BUTTON_PRESSED_AT_KEY) || 0);
-  const reminderAgeStart = Math.max(lastExportAt, backupButtonPressedAt) || unsavedSince;
-  const standalonePwa = isStandalonePwa();
-  const changeThreshold = standalonePwa ? PWA_BACKUP_CHANGE_THRESHOLD : BACKUP_CHANGE_THRESHOLD;
-  const reminderAge = standalonePwa ? PWA_BACKUP_REMINDER_AGE_MS : BACKUP_REMINDER_AGE_MS;
-  const shouldRemind = count >= changeThreshold
-    || (count > 0 && now - reminderAgeStart >= reminderAge);
-  const snoozedUntil = Number(localStorage.getItem('quantifi-backup-snoozed-until') || 0);
-
-  if (backupReminderTimer) {
-    clearTimeout(backupReminderTimer);
-    backupReminderTimer = null;
-  }
-  if (!shouldRemind) {
-    ui.backupReminderBanner.classList.add('hidden');
-    return;
-  }
-  if (now < snoozedUntil) {
-    ui.backupReminderBanner.classList.add('hidden');
-    backupReminderTimer = setTimeout(updateBackupBanner, snoozedUntil - now);
-    return;
-  }
-
-  ui.backupReminderBanner.classList.remove('hidden');
-}
-
-function incrementUnsavedCount(amount = 1) {
-  const storedCount = Number(localStorage.getItem('quantifi-unsaved-count') || 0);
-  const previousCount = Number.isFinite(storedCount) ? Math.max(0, storedCount) : 0;
-  const count = previousCount + amount;
-  if (previousCount <= 0) localStorage.setItem('quantifi-unsaved-since', String(Date.now()));
-  localStorage.setItem('quantifi-unsaved-count', String(count));
-  updateBackupBanner();
-}
-
-function resetUnsavedCount({ exported = false } = {}) {
-  localStorage.setItem('quantifi-unsaved-count', '0');
-  localStorage.removeItem('quantifi-unsaved-since');
-  localStorage.removeItem('quantifi-backup-snoozed-until');
-  if (exported) localStorage.setItem('quantifi-last-export-at', String(Date.now()));
-  updateBackupBanner();
-}
-
-function snoozeBackupReminder() {
-  localStorage.setItem('quantifi-backup-snoozed-until', String(Date.now() + BACKUP_SNOOZE_MS));
-  updateBackupBanner();
 }
 
 function loadVisibleNutritionNutrients() {
@@ -952,7 +898,7 @@ async function initializeDatabase() {
   ui.nutritionDate.value = localDateString();
   resetEntryFormDateTime();
   resetChangeFormDateTime();
-  updateBackupBanner();
+  backupController.updateBanner();
   renderAll();
 }
 
@@ -3313,31 +3259,6 @@ async function confirmAndDeleteCategory(categoryId) {
   renderAll();
 }
 
-async function triggerCsvExport({ fromBackupReminder = false } = {}) {
-  const csv = await exportDataAsCsv();
-  const blob = new Blob([csv], { type: 'text/csv;charset=utf-8' });
-  const url = URL.createObjectURL(blob);
-  const link = document.createElement('a');
-  const date = new Date();
-  const datePrefix = [
-    date.getFullYear(),
-    String(date.getMonth() + 1).padStart(2, '0'),
-    String(date.getDate()).padStart(2, '0'),
-  ].join('-');
-  link.href = url;
-  link.download = `${datePrefix}-quantifi-pwa-export.csv`;
-  link.click();
-  URL.revokeObjectURL(url);
-  if (fromBackupReminder) {
-    localStorage.setItem(BACKUP_BUTTON_PRESSED_AT_KEY, String(Date.now()));
-  }
-  resetUnsavedCount({ exported: true });
-}
-
-ui.exportButton.addEventListener('click', async () => {
-  await triggerCsvExport();
-});
-
 ui.importButton.addEventListener('click', () => {
   ui.importFile.click();
 });
@@ -3670,16 +3591,6 @@ ui.metricGrid.addEventListener('click', async (event) => {
     }
     return;
   }
-});
-
-ui.backupExportButton.addEventListener('click', async () => {
-  await triggerCsvExport({ fromBackupReminder: true });
-});
-
-ui.backupSnoozeButton.addEventListener('click', snoozeBackupReminder);
-
-document.addEventListener('visibilitychange', () => {
-  if (!document.hidden) updateBackupBanner();
 });
 
 ui.statsMetricSelect.addEventListener('change', () => {
