@@ -65,6 +65,7 @@ import { mountRecipesView } from './recipes-view.js';
 import { mountBooksView } from './books-view.js';
 import { mountBackButtons, setBackButtonText } from './ui-buttons.js';
 import { renderActionButtons } from './ui-buttons.js';
+import { mountNavigationShell } from './navigation-shell.js';
 import {
   mountTabVisibilitySettings,
 } from './tab-settings.js';
@@ -2136,33 +2137,22 @@ ui.homeManageAttributesBtn.addEventListener('click', () => {
 
 let focusedViewOrigin = null;
 
-async function showFocusedView(viewName, originView = 'home') {
-  ui.primaryNav.classList.add('hidden');
-  const activeTab = viewName === 'settings' ? 'settings' : 'home';
-  ui.tabs.forEach((item) => item.classList.toggle('active', item.dataset.view === activeTab));
-  ui.views.forEach((view) => view.classList.remove('active'));
-  const focusedView = document.querySelector(`#view-${viewName}`);
-  focusedView.classList.add('active');
-  focusedViewOrigin = originView;
-  const backButton = focusedView.querySelector('.back-button');
-  setBackButtonText(backButton);
-
-  suppressDetailsReset = true;
-  focusedView.querySelectorAll('details').forEach((detail) => detail.removeAttribute('open'));
-  suppressDetailsReset = false;
-
-  if (viewName === 'stats') await renderStats();
-}
-
-ui.tabs.forEach((tab) => {
-  tab.addEventListener('click', async () => {
-    ui.primaryNav.classList.remove('hidden');
+const navigationShell = mountNavigationShell({
+  tabs: ui.tabs,
+  views: ui.views,
+  primaryNav: ui.primaryNav,
+  setBackButtonText,
+  suppressDetailsReset: (value) => { suppressDetailsReset = value; },
+  onFocusedView: async (viewName) => {
+    if (viewName === 'stats') await renderStats();
+  },
+  onTabActivate: async (viewName) => {
     focusedViewOrigin = null;
-    if (tab.dataset.view === 'settings') {
+    if (viewName === 'settings') {
       settingsContextOrigin = null;
       updateSettingsBackButton();
     }
-    if (tab.dataset.view === 'home' && currentMetricId) {
+    if (viewName === 'home' && currentMetricId) {
       const metrics = await listMetrics(showArchivedMetrics);
       const selectedMetric = metrics.find((metric) => metric.id === currentMetricId);
       if (selectedMetric && ui.homeSearch) {
@@ -2171,50 +2161,30 @@ ui.tabs.forEach((tab) => {
         updateHomeSearchClearButton();
       }
     }
-
-    ui.tabs.forEach((item) => item.classList.remove('active'));
-    ui.views.forEach((view) => view.classList.remove('active'));
-    tab.classList.add('active');
-    const newActiveView = document.querySelector(`#view-${tab.dataset.view}`);
-    newActiveView.classList.add('active');
-    // Reset all collapsible panels in the new view
-    suppressDetailsReset = true;
-    newActiveView.querySelectorAll('details').forEach((d) => {
-      d.removeAttribute('open');
-    });
-    suppressDetailsReset = false;
-    if (tab.dataset.view === 'settings') updateSettingsSectionAvailability();
-    if (tab.dataset.view === 'settings') {
-      updateSettingsBackButton();
-    }
-    if (tab.dataset.view === 'workouts') {
-      await workoutsView.render();
-    }
-    if (tab.dataset.view === 'recipes') {
-      await recipesView.render();
-    }
-    if (tab.dataset.view === 'books') {
-      await booksView.render();
-    }
-    if (tab.dataset.view === 'nutrition') {
+    if (viewName === 'settings') updateSettingsSectionAvailability();
+    if (viewName === 'settings') updateSettingsBackButton();
+    if (viewName === 'workouts') await workoutsView.render();
+    if (viewName === 'recipes') await recipesView.render();
+    if (viewName === 'books') await booksView.render();
+    if (viewName === 'nutrition') {
       setNutritionSection('trends');
       await renderNutrition();
     }
-    if (tab.dataset.view === 'log') {
-      setWorkflowSection(
-        'log',
-        'data-change-section',
-        'data-change-section-button',
-        'history',
-      );
+    if (viewName === 'log') {
+      setWorkflowSection('log', 'data-change-section', 'data-change-section-button', 'history');
       await renderLogs();
     }
-    // Render Home when switching to Home tab
-    if (tab.dataset.view === 'home') {
-      await renderHome();
-    }
-  });
+    if (viewName === 'home') await renderHome();
+  },
 });
+
+async function showFocusedView(viewName, originView = 'home') {
+  if (viewName === 'settings') {
+    settingsContextOrigin = originView;
+    navigationShell.setSettingsContextOrigin(originView);
+  }
+  await navigationShell.showFocusedView(viewName, originView);
+}
 
 // Auto-close other collapsible panels when one is opened
 document.querySelectorAll('details').forEach((detail) => {
@@ -2230,37 +2200,6 @@ document.querySelectorAll('details').forEach((detail) => {
         });
       }
     }
-  });
-});
-
-// Back button handler
-document.querySelectorAll('.back-button').forEach((btn) => {
-  btn.addEventListener('click', () => {
-    const activeView = document.querySelector('.view.active');
-    if (activeView?.id === 'view-settings' && settingsContextOrigin) {
-      const origin = settingsContextOrigin;
-      settingsContextOrigin = null;
-      document.querySelector(`.tab[data-view="${origin}"]`)?.click();
-      if (!document.querySelector(`.tab[data-view="${origin}"]`)) {
-        document.querySelector('.tab[data-view="home"]')?.click();
-      }
-      return;
-    }
-    if (activeView?.id === 'view-home-management') {
-      document.querySelector('.tab[data-view="home"]')?.click();
-      return;
-    }
-    const isFocusedView = ['view-add', 'view-stats', 'view-home-management'].includes(activeView?.id);
-    const origin = activeView?.id === 'view-settings'
-      ? 'home'
-      : (isFocusedView && focusedViewOrigin ? focusedViewOrigin : 'home');
-    if (origin === 'add') {
-      showFocusedView('add', 'home');
-      return;
-    }
-    const originTab = document.querySelector(`.tab[data-view="${origin}"]`);
-    if (originTab) originTab.click();
-    else document.querySelector('.tab[data-view="home"]')?.click();
   });
 });
 
