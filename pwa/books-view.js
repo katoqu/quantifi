@@ -1,59 +1,7 @@
 import { renderBackButton, renderButton } from './ui-buttons.js';
-
-const escapeHtml = (value) => String(value ?? '').replace(/[&<>"']/g, (character) => ({
-  '&': '&amp;',
-  '<': '&lt;',
-  '>': '&gt;',
-  '"': '&#39;',
-}[character]));
-
-function normalizeStatus(value) {
-  const status = String(value ?? '').trim().toLowerCase();
-  return status === 'read' ? 'read' : status === 'to read' || status === 'to_read' || status === 'toread' ? 'to read' : '';
-}
-
-function normalizeGenres(value) {
-  const source = Array.isArray(value) ? value : value === undefined || value === null
-    ? []
-    : typeof value === 'string' ? value.split(',') : [value];
-  return [...new Set(source.map((genre) => String(genre).trim()).filter(Boolean))];
-}
-
-function safeLink(link) {
-  try {
-    const url = new URL(link);
-    return ['http:', 'https:'].includes(url.protocol) ? url.href : '';
-  } catch {
-    return '';
-  }
-}
-
-function normalizeImportedBook(record) {
-  if (!record || typeof record !== 'object' || Array.isArray(record)) {
-    throw new Error('Each book must be a JSON object.');
-  }
-  const title = String(record.title ?? record.titel ?? '').trim();
-  const author = String(record.author ?? record.autor ?? '').trim();
-  const status = normalizeStatus(record.status);
-  if (!title) throw new Error('Every book needs a title.');
-  if (!author) throw new Error(`"${title}" needs an author.`);
-  if (!status) throw new Error(`"${title}" has an invalid status. Use "read" or "to read".`);
-  const rating = record.rating === null || record.rating === '' || record.rating === undefined
-    ? null
-    : Number(record.rating);
-  if (rating !== null && (!Number.isInteger(rating) || rating < 1 || rating > 5)) {
-    throw new Error(`"${title}" has an invalid rating. Use 1 to 5 or leave it blank.`);
-  }
-  return {
-    title,
-    author,
-    status,
-    genres: normalizeGenres(record.genres ?? record.genre),
-    rating,
-    comment: String(record.comment ?? '').trim(),
-    link: String(record.link ?? '').trim(),
-  };
-}
+import { parseBooksJson } from './books-import.js';
+import { escapeHtml, safeLink } from './dom-utils.js';
+import { filterBooks, findBookDuplicate, planBookImport, sortBooks } from './books-model.js';
 
 export function mountBooksView(root, { listBooks, saveBook, deleteBook }) {
   let books = [];
@@ -65,6 +13,7 @@ export function mountBooksView(root, { listBooks, saveBook, deleteBook }) {
   let importPreview = [];
   let importError = '';
   let importChoices = {};
+  let sortOrder = 'recent';
 
   async function refresh() {
     books = await listBooks();
@@ -77,10 +26,8 @@ export function mountBooksView(root, { listBooks, saveBook, deleteBook }) {
   function renderCard(book) {
     return `
       <article class="panel recipe-card book-card">
-        <div class="recipe-card-actions">
-          <button type="button" class="primary recipe-cook-button" data-edit-book="${escapeHtml(book.id)}">
-            <strong>${escapeHtml(book.title)}</strong>
-          </button>
+        <div class="recipe-card-actions book-card-actions">
+          <h3 class="book-card-title">${escapeHtml(book.title)}</h3>
           <button type="button" class="secondary compact-icon-button" data-edit-book="${escapeHtml(book.id)}" aria-label="Edit ${escapeHtml(book.title)}" title="Edit book">✎</button>
           <button type="button" class="secondary compact-icon-button" data-delete-book="${escapeHtml(book.id)}" aria-label="Delete ${escapeHtml(book.title)}" title="Delete book">×</button>
         </div>
@@ -93,14 +40,14 @@ export function mountBooksView(root, { listBooks, saveBook, deleteBook }) {
   }
 
   function visibleBooks() {
-    const query = searchTerm.trim().toLowerCase();
-    return books.filter((book) => {
-      if (section === 'read' && book.status !== 'read') return false;
-      if (section === 'to-read' && book.status !== 'to read') return false;
-      if (!query) return true;
-      return [book.title, book.author, book.status, ...(book.genres || []), book.comment, book.link]
-        .some((value) => String(value || '').toLowerCase().includes(query));
-    });
+    const filtered = filterBooks(books, { section, query: searchTerm });
+    return sortBooks(filtered, sortOrder);
+  }
+
+  function renderBookList(container) {
+    if (!container) return;
+    container.innerHTML = visibleBooks().map(renderCard).join('')
+      || '<p class="muted-text">No matching books.</p>';
   }
 
   function renderLibrary() {
@@ -124,9 +71,17 @@ export function mountBooksView(root, { listBooks, saveBook, deleteBook }) {
         <label for="bookSearch" style="display: block; margin-top: 16px;">Search books
           <input id="bookSearch" class="search-field" type="search" placeholder="Title, author, genre, status..." value="${escapeHtml(searchTerm)}" />
         </label>
-        <div class="list recipe-list">${visibleBooks().map(renderCard).join('') || '<p class="muted-text">No matching books.</p>'}</div>
+        <label for="bookSort" style="display: block; margin-top: 16px;">Sort books
+          <select id="bookSort" class="search-field">
+            <option value="recent" ${sortOrder === 'recent' ? 'selected' : ''}>Recently added or edited</option>
+            <option value="rating" ${sortOrder === 'rating' ? 'selected' : ''}>Rating: high to low</option>
+            <option value="title" ${sortOrder === 'title' ? 'selected' : ''}>Title</option>
+          </select>
+        </label>
+        <div class="list recipe-list"></div>
       </div>
     `;
+    renderBookList(root.querySelector('.recipe-list'));
   }
 
   function bookFormMarkup(book = {}) {
@@ -167,10 +122,7 @@ export function mountBooksView(root, { listBooks, saveBook, deleteBook }) {
   }
 
   function duplicatesFor(preview) {
-    return preview.filter((item) => books.some((book) =>
-      book.title.trim().toLowerCase() === item.title.trim().toLowerCase()
-      && book.author.trim().toLowerCase() === item.author.trim().toLowerCase()
-    ));
+    return preview.filter((item) => findBookDuplicate(books, item));
   }
 
   function renderImport() {
@@ -192,10 +144,7 @@ export function mountBooksView(root, { listBooks, saveBook, deleteBook }) {
             ${importPreview.map((book, index) => {
               const duplicate = duplicates.includes(book);
               if (!duplicate) return `<p><strong>${escapeHtml(book.title)}</strong> — ${escapeHtml(book.author)} (new)</p>`;
-              const existing = books.find((item) =>
-                item.title.trim().toLowerCase() === book.title.trim().toLowerCase()
-                && item.author.trim().toLowerCase() === book.author.trim().toLowerCase()
-              );
+              const existing = findBookDuplicate(books, book);
               importChoices[index] ??= 'skip';
               return `
                 <label><strong>${escapeHtml(book.title)}</strong> — ${escapeHtml(book.author)} (duplicate)
@@ -254,10 +203,7 @@ export function mountBooksView(root, { listBooks, saveBook, deleteBook }) {
       importError = '';
       importPreview = [];
       try {
-        const parsed = JSON.parse(importText);
-        const records = Array.isArray(parsed) ? parsed : parsed?.books;
-        if (!Array.isArray(records)) throw new Error('JSON must be a top-level array or an object with a books array.');
-        importPreview = records.map(normalizeImportedBook);
+        importPreview = parseBooksJson(importText);
         importChoices = {};
       } catch (error) {
         importError = error.message;
@@ -269,20 +215,8 @@ export function mountBooksView(root, { listBooks, saveBook, deleteBook }) {
       root.querySelectorAll('[data-book-import-choice]').forEach((select) => {
         importChoices[select.dataset.bookImportChoice] = select.value;
       });
-      const duplicates = duplicatesFor(importPreview);
-      for (let index = 0; index < importPreview.length; index += 1) {
-        const book = importPreview[index];
-        const existing = books.find((item) =>
-          item.title.trim().toLowerCase() === book.title.trim().toLowerCase()
-          && item.author.trim().toLowerCase() === book.author.trim().toLowerCase()
-        );
-        if (existing) {
-          const choice = importChoices[index] || 'skip';
-          if (choice === 'update') await saveBook({ ...book, id: existing.id });
-          if (choice === 'create') await saveBook(book);
-        } else {
-          await saveBook(book);
-        }
+      for (const operation of planBookImport(books, importPreview, importChoices)) {
+        if (operation.action === 'create' || operation.action === 'update') await saveBook(operation.book);
       }
       importText = '';
       importPreview = [];
@@ -317,15 +251,17 @@ export function mountBooksView(root, { listBooks, saveBook, deleteBook }) {
   root.addEventListener('input', (event) => {
     if (event.target.id === 'bookSearch') {
       searchTerm = event.target.value;
-      const panel = event.target.closest('.panel');
-      const list = panel?.querySelector('.recipe-list');
-      if (list) list.innerHTML = visibleBooks().map(renderCard).join('') || '<p class="muted-text">No matching books.</p>';
+      renderBookList(event.target.closest('.panel')?.querySelector('.recipe-list'));
     }
   });
 
   root.addEventListener('change', (event) => {
     if (event.target.matches('[data-book-import-choice]')) {
       importChoices[event.target.dataset.bookImportChoice] = event.target.value;
+    }
+    if (event.target.id === 'bookSort') {
+      sortOrder = event.target.value;
+      renderBookList(event.target.closest('.panel')?.querySelector('.recipe-list'));
     }
   });
 

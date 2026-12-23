@@ -7,6 +7,8 @@ import {
 } from './nutrition.js';
 import { normalizeRecipeImport } from './recipe-model.js';
 import { DUMMY_RECIPES } from './dummy-recipes.js';
+import { normalizeBook, normalizeBookStatus } from './books-model.js';
+import { BOOK_CSV_FIELDS, bookGenresFromCsv, bookToCsvFields } from './books-backup.js';
 
 const DB_NAME = 'quantifi-pwa';
 const DB_VERSION = 7;
@@ -133,31 +135,11 @@ export async function listBooks() {
 }
 
 export async function saveBook(payload) {
-  const title = String(payload.title || '').trim();
-  if (!title) throw new Error('Enter a book title.');
-  const author = String(payload.author || '').trim();
-  if (!author) throw new Error('Enter an author.');
-  const status = String(payload.status || '').trim().toLowerCase();
-  if (!['read', 'to read'].includes(status)) throw new Error('Choose Read or To read.');
-  const rating = payload.rating === null || payload.rating === '' || payload.rating === undefined
-    ? null
-    : Number(payload.rating);
-  if (rating !== null && (!Number.isInteger(rating) || rating < 1 || rating > 5)) {
-    throw new Error('Rating must be a whole number from 1 to 5.');
-  }
-  const genres = Array.isArray(payload.genres)
-    ? payload.genres
-    : String(payload.genres || '').split(',').map((genre) => genre.trim()).filter(Boolean);
+  const normalized = normalizeBook(payload);
   const existing = payload.id ? await getRecord(STORE_NAMES.books, payload.id) : null;
   const book = {
+    ...normalized,
     id: payload.id || uid(),
-    title,
-    author,
-    status,
-    genres: [...new Set(genres.map((genre) => String(genre).trim()).filter(Boolean))],
-    rating,
-    comment: String(payload.comment || '').trim(),
-    link: String(payload.link || '').trim(),
     createdAt: existing?.createdAt || nowIso(),
     updatedAt: nowIso(),
   };
@@ -835,14 +817,6 @@ export async function importCsvText(csvText) {
       const title = String(row.BookTitle || '').trim();
       const author = String(row.Author || '').trim();
       if (!title) continue;
-      let genres = [];
-      try {
-        const parsed = JSON.parse(String(row.Genres || '[]'));
-        genres = Array.isArray(parsed) ? parsed : [];
-      } catch {
-        genres = String(row.Genres || '').split(',').map((genre) => genre.trim()).filter(Boolean);
-      }
-      const status = String(row.Status || '').trim().toLowerCase();
       const existing = (await listBooks()).find((book) =>
         book.title.toLowerCase() === title.toLowerCase()
         && book.author.toLowerCase() === author.toLowerCase()
@@ -851,8 +825,8 @@ export async function importCsvText(csvText) {
         await saveBook({
           title,
           author,
-          status: status === 'read' ? 'read' : 'to read',
-          genres,
+          status: normalizeBookStatus(row.Status) || 'to read',
+          genres: bookGenresFromCsv(row.Genres),
           rating: row.Rating || null,
           comment: row.Comment || '',
           link: row.Link || '',
@@ -1092,7 +1066,7 @@ export async function exportDataAsCsv() {
     'RowType', 'Date', 'Category', 'Metric', 'Description', 'Archived', 'Value', 'Unit',
     'Type', 'Kind', 'StrengthMeasure', 'Min', 'Max', 'HigherIsBetter', 'Target', 'LoadValue', 'Sets', 'Title',
     'Notes', 'EndDate', 'RecordId', 'MetricId', 'WorkoutSessionId', 'WorkoutPlanId', 'WorkoutData', 'NutritionData', 'NutritionId', 'TargetData', 'Aliases',
-    'BookTitle', 'Author', 'Status', 'Genres', 'Rating', 'Comment', 'Link',
+    ...BOOK_CSV_FIELDS,
   ];
   const toRow = (values) => headers.map((header) => values[header] ?? '');
   const rows = [
@@ -1179,13 +1153,7 @@ export async function exportDataAsCsv() {
     })),
     ...books.map((book) => toRow({
       RowType: 'book',
-      BookTitle: book.title || '',
-      Author: book.author || '',
-      Status: book.status || '',
-      Genres: JSON.stringify(book.genres || []),
-      Rating: book.rating ?? '',
-      Comment: book.comment || '',
-      Link: book.link || '',
+      ...bookToCsvFields(book),
       RecordId: book.id,
     })),
   ];

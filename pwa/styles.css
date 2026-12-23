@@ -296,6 +296,17 @@ button:hover { filter: brightness(0.98); }
   gap: 8px;
 }
 
+.book-card-actions {
+  align-items: center;
+}
+
+.book-card-title {
+  flex: 1 1 auto;
+  min-width: 0;
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
 .pills-container {
   display: flex;
   gap: 8px;
