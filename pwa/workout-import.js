@@ -1,3 +1,5 @@
+import { normalizeTempo } from './tempo.js';
+
 const FORMAT_NAME = 'quantifi-workout';
 const FORMAT_VERSION = 1;
 const MAX_ALIASES = 20;
@@ -73,6 +75,10 @@ function normalizeExercise(exercise, index, keys, metricKeys) {
   const target = strengthMeasure === 'duration'
     ? { targetDurationSeconds: readPositiveNumber(exercise.targetDurationSeconds, `Target duration for ${name}`) }
     : { targetReps: readPositiveNumber(exercise.targetReps, `Target reps for ${name}`, true) };
+  const targetTempo = String(exercise.targetTempo || '').trim();
+  if (targetTempo) {
+    normalizeTempo(targetTempo);
+  }
   const forbiddenTarget = strengthMeasure === 'duration' ? 'targetReps' : 'targetDurationSeconds';
   if (Object.hasOwn(exercise, forbiddenTarget)) {
     throw new Error(`${name} must not include ${forbiddenTarget} for a ${strengthMeasure} target.`);
@@ -91,6 +97,7 @@ function normalizeExercise(exercise, index, keys, metricKeys) {
     targetSets,
     strengthMeasure,
     ...target,
+    ...(targetTempo ? { targetTempo } : {}),
     definition,
   };
 }

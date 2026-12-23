@@ -1,5 +1,5 @@
 import { renderMetricPicker, setMetricPickerOpen } from './metric-picker.js';
-import { mountStrengthSetEditor } from './strength-set-editor.js';
+import { mountStrengthSetEditor, resolveStrengthSetPrefill } from './strength-set-editor.js';
 import { summarizeWorkoutBlock, validateWorkoutPlan } from './workout-model.js';
 import { findWorkoutMetricMatches, parseWorkoutImportJson } from './workout-import.js';
 import { renderBackButton, renderButton, renderIconButton } from './ui-buttons.js';
@@ -29,7 +29,7 @@ const WORKOUT_CHATBOT_PROMPT = `Help me create a workout for Quantifi. First ask
   }
 }
 
-For each exercise, use a unique stable key, a clear metric name, and optional alternate names in aliases. Use strengthMeasure "reps" with a whole-number targetReps, or "duration" with a positive targetDurationSeconds instead; include exactly one of those target fields. Include targetSets as a positive whole number. Include unitName only when relevant. Do not include workout logs, personal data, IDs, or target loads.
+For each exercise, use a unique stable key, a clear metric name, and optional alternate names in aliases. Use strengthMeasure "reps" with a whole-number targetReps, or "duration" with a positive targetDurationSeconds instead; include exactly one of those target fields. Include targetSets as a positive whole number. Include optional targetTempo as four dash-separated whole numbers (for example "3-1-1-0"). Include unitName only when relevant. Do not include workout logs, personal data, IDs, or target loads.
 
 If I request outcome metrics, include no more than two in outcomeMetrics, each shaped like {"key":"outcome-1","metric":{"name":"Metric name","unitName":"unit","unitType":"float","aliases":[]},"direction":"increase"}. Use "increase" or "decrease" for direction. Otherwise leave outcomeMetrics empty.
 
@@ -387,6 +387,7 @@ export function mountWorkoutsView(root, {
             <label>Target sets<input type="number" min="1" step="1" data-target-sets="${index}" value="${escapeHtml(row.targetSets)}" required /></label>
             <label>Target ${duration ? 'hold (seconds)' : 'reps'}<input type="number" min="${duration ? '0.01' : '1'}" step="${duration ? 'any' : '1'}" data-target-value="${index}" value="${escapeHtml(target)}" required /></label>
           </div>
+          <label>Tempo (eccentric-pause-concentric-pause)<input type="text" data-target-tempo="${index}" value="${escapeHtml(row.targetTempo || '')}" placeholder="3-1-1-0" /></label>
           <div class="workout-exercise-actions">
             <button type="button" class="secondary" data-exercise-move="up" data-row-index="${index}" ${index === 0 ? 'disabled' : ''}>Move up</button>
             <button type="button" class="secondary" data-exercise-move="down" data-row-index="${index}" ${index === exerciseRows.length - 1 ? 'disabled' : ''}>Move down</button>
@@ -626,6 +627,7 @@ export function mountWorkoutsView(root, {
         : '<button type="button" class="primary" data-finish-exercise>Finish exercise</button><p class="muted-text">Remaining sets are skipped.</p>';
       const loadLabel = `<label>Load (${escapeHtml(loadUnit)})${duration ? ' (optional)' : ''}<input type="number" class="workout-load" min="0" step="0.5" value="${escapeHtml(previousLoad)}" ${duration ? '' : 'required'} /></label>`;
       const measureLabel = `<label>${duration ? 'Hold (seconds)' : 'Reps'}<input type="number" class="workout-reps" min="${duration ? '0.01' : '1'}" step="${duration ? 'any' : '1'}" value="${targetValue}" required /></label>`;
+      const tempoLabel = '<label>Tempo (eccentric-pause-concentric-pause)<input type="text" class="workout-tempo" inputmode="text" placeholder="3-1-1-0" /></label>';
       const stopwatch = duration ? `
         <div class="workout-hold-stopwatch" data-hold-stopwatch="${index}">
           <output class="workout-hold-stopwatch-readout" aria-live="off">${escapeHtml(formatHoldStopwatch(getHoldStopwatchElapsedMs()))}</output>
@@ -641,6 +643,7 @@ export function mountWorkoutsView(root, {
           <div class="strength-grid workout-strength-grid">
             ${duration ? `${measureLabel}${loadLabel}` : `${loadLabel}${measureLabel}`}
           </div>
+          ${tempoLabel}
           ${stopwatch}
           <button type="button" class="secondary workout-add-set">Add set</button>
           <div class="list workout-set-list"></div>
@@ -804,6 +807,7 @@ export function mountWorkoutsView(root, {
           row.targetReps = value;
         }
       }
+      row.targetTempo = form.querySelector(`[data-target-tempo="${index}"]`)?.value ?? row.targetTempo;
     });
     outcomeRows.forEach((row, index) => {
       row.direction = form.querySelector(`[data-outcome-direction="${index}"]`)?.value ?? row.direction;
@@ -1068,22 +1072,27 @@ export function mountWorkoutsView(root, {
       const exercise = sessionPlan.exercises[index];
       const loadInput = card.querySelector('.workout-load');
       const repsInput = card.querySelector('.workout-reps');
+      const tempoInput = card.querySelector('.workout-tempo');
       const strengthMeasure = exercise.strengthMeasure || metricFor(exercise.metricId)?.strengthMeasure || 'reps';
       const previous = entries
         .filter((entry) => entry.metricId === exercise.metricId)
         .sort((a, b) => new Date(b.recordedAt) - new Date(a.recordedAt))[0];
       const previousSets = previous?.sets || [];
       const applyPreviousSetPrefill = (setIndex) => {
-        const set = previousSets[setIndex];
-        loadInput.value = set?.loadValue ?? set?.loadKg ?? set?.load_kg ?? '';
-        repsInput.value = strengthMeasure === 'duration'
-          ? set?.durationSeconds ?? ''
-          : set?.reps ?? '';
+        const prefill = resolveStrengthSetPrefill(previousSets, setIndex, strengthMeasure, {
+          durationSeconds: exercise.targetDurationSeconds,
+          reps: exercise.targetReps,
+          tempo: exercise.targetTempo,
+        });
+        loadInput.value = prefill.loadValue;
+        repsInput.value = prefill.measureValue;
+        tempoInput.value = prefill.tempo;
       };
       const editor = mountStrengthSetEditor({
         container: card.querySelector('.workout-set-list'),
         loadInput,
         repsInput,
+        tempoInput,
         addButton: card.querySelector('.workout-add-set'),
         defaultReps: exercise.targetReps || 5,
         loadUnit: metricFor(exercise.metricId)?.unitName || 'kg',

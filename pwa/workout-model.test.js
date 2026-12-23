@@ -32,6 +32,30 @@ test('validates plan exercises and optional outcome directions', () => {
   }), /no more than two/);
 });
 
+test('accepts and validates an optional workout target tempo', () => {
+  const validated = validateWorkoutPlan({
+    name: 'Tempo workout',
+    exercises: [{
+      metricId: 'squat',
+      targetSets: 3,
+      strengthMeasure: 'reps',
+      targetReps: 8,
+      targetTempo: '3-1-1-0',
+    }],
+  });
+  assert.equal(validated.exercises[0].targetTempo, '3-1-1-0');
+  assert.throws(() => validateWorkoutPlan({
+    name: 'Tempo workout',
+    exercises: [{
+      metricId: 'squat',
+      targetSets: 3,
+      strengthMeasure: 'reps',
+      targetReps: 8,
+      targetTempo: '3-1-1',
+    }],
+  }), /four dash-separated/);
+});
+
 test('summarizes exercise progress and outcome trends within the selected block', () => {
   const summary = summarizeWorkoutBlock({
     plan: {

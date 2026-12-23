@@ -1,6 +1,8 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import {
+  getEffectiveNutritionTarget,
+  getNutritionTargetRevisionsForPeriod,
   getNutritionPreviewRecords,
   filterNutritionDaysForPeriod,
   normalizeNutritionDay,
@@ -8,6 +10,19 @@ import {
   normalizeNutritionTarget,
   parseNutritionImportJson,
 } from './nutrition.js';
+
+test('finds effective nutrition targets and revisions for chart periods', () => {
+  const targets = [
+    { nutrientId: 'protein', type: 'minimum', value: 120, effectiveFrom: '2026-01-01' },
+    { nutrientId: 'protein', type: 'minimum', value: 140, effectiveFrom: '2026-01-10' },
+  ];
+  assert.equal(getEffectiveNutritionTarget(targets, 'protein', '2026-01-05').value, 120);
+  assert.deepEqual(
+    getNutritionTargetRevisionsForPeriod(targets, 'protein', '2026-01-05', '2026-01-15')
+      .map((target) => [target.effectiveFrom, target.value]),
+    [['2026-01-01', 120], ['2026-01-10', 140]]
+  );
+});
 
 test('filters nutrition days by the selected period and returns them chronologically', () => {
   const days = [

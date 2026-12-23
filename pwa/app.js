@@ -218,6 +218,7 @@ const ui = {
   strengthLoadLabel: document.querySelector('#strengthLoadLabel'),
   strengthMeasureLabel: document.querySelector('#strengthMeasureLabel'),
   strengthRepsInput: document.querySelector('#strengthRepsInput'),
+  strengthTempoInput: document.querySelector('#strengthTempoInput'),
   strengthAddSetButton: document.querySelector('#strengthAddSetButton'),
   strengthSetList: document.querySelector('#strengthSetList'),
   strengthBaseline: document.querySelector('#strengthBaseline'),
@@ -268,6 +269,7 @@ const strengthSetEditor = mountStrengthSetEditor({
   container: ui.strengthSetList,
   loadInput: ui.strengthLoadInput,
   repsInput: ui.strengthRepsInput,
+  tempoInput: ui.strengthTempoInput,
   addButton: ui.strengthAddSetButton,
 });
 const workoutsView = mountWorkoutsView(ui.workoutApp, {
@@ -968,7 +970,7 @@ async function syncAddFormMode() {
     ui.strengthRepsInput.step = strengthMeasure === 'duration' ? 'any' : '1';
     ui.strengthRepsInput.min = strengthMeasure === 'duration' ? '0.01' : '1';
     if (!strengthInputsDirty) ui.strengthRepsInput.value = strengthMeasure === 'duration' ? '30' : '5';
-    ui.strengthLoadInput.required = strengthMeasure !== 'duration';
+    ui.strengthLoadInput.required = false;
     strengthSetEditor.setLoadUnit(loadUnit);
     strengthSetEditor.setMeasure(strengthMeasure, Number(ui.strengthRepsInput.value));
     const [entries] = await Promise.all([listEntries()]);
@@ -1205,11 +1207,17 @@ async function renderHome() {
     let suffix = '';
     if (latest) {
       if (metric.metricKind === 'strength_session') {
-        const aggValue = metric.strengthMeasure === 'duration'
-          ? computeDurationValue(latest, 'Max Duration')
-          : computeStrengthValue(latest, activeVizSettings.strengthAgg || 'Max Load');
-        latestLabel = aggValue !== null && aggValue !== undefined ? Number(aggValue).toFixed(1) : '—';
-        suffix = metric.strengthMeasure === 'duration' ? ' sec' : metric.unitName ? ` ${metric.unitName}` : '';
+        if (metric.strengthMeasure !== 'duration' && Array.isArray(latest.sets) && latest.sets.length
+          && latest.sets.every((set) => set.loadValue === undefined && set.loadKg === undefined && set.load_kg === undefined)) {
+          latestLabel = Number(Math.max(...latest.sets.map((set) => Number(set.reps ?? 0)))).toFixed(0);
+          suffix = ' reps';
+        } else {
+          const aggValue = metric.strengthMeasure === 'duration'
+            ? computeDurationValue(latest, 'Max Duration')
+            : computeStrengthValue(latest, activeVizSettings.strengthAgg || 'Max Load');
+          latestLabel = aggValue !== null && aggValue !== undefined ? Number(aggValue).toFixed(1) : '—';
+          suffix = metric.strengthMeasure === 'duration' ? ' sec' : metric.unitName ? ` ${metric.unitName}` : '';
+        }
       } else {
         latestLabel = latest.value !== null && latest.value !== undefined ? latest.value : '—';
         suffix = metric.unitName ? ` ${metric.unitName}` : '';

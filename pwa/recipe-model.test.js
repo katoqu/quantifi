@@ -1,11 +1,26 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import {
+  applyRecipePartEdit,
   normalizeRecipeImport,
   normalizeRecipeUnit,
   parseRecipeArchiveImportJson,
   parseRecipeImportJson,
+  serializeRecipeIngredientLines,
 } from './recipe-model.js';
+
+test('serializes and applies targeted recipe edits', () => {
+  const recipe = normalizeRecipeImport({
+    name: 'Soup',
+    yield: { amount: 4, unit: 'servings' },
+    sections: [{ name: 'Main', ingredients: [{ item: 'Salt', quantity: 1, unit: 'Prise' }] }],
+    steps: [{ text: 'Mix', tricks: 'Stir gently' }],
+  }).recipe;
+
+  assert.equal(serializeRecipeIngredientLines(recipe.sections[0]), '1 Prise Salt');
+  assert.equal(applyRecipePartEdit(recipe, 'title-yield', { name: 'Stew', yieldAmount: 6 }).name, 'Stew');
+  assert.equal(applyRecipePartEdit(recipe, 'steps', 'Cook\nServe').steps[0].tricks, 'Stir gently');
+});
 
 test('normalizes German units and mixed ingredients', () => {
   const result = normalizeRecipeImport({

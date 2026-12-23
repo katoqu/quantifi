@@ -32,6 +32,19 @@ export function normalizeRecipeUnit(unit) {
   return aliased || original;
 }
 
+export function serializeRecipeIngredientLines(section) {
+  return (section?.ingredients || []).map((ingredient) => {
+    if (Number.isFinite(Number(ingredient.quantity))) {
+      return `${ingredient.quantity}${ingredient.unit ? ` ${ingredient.unit}` : ''} ${ingredient.item || ''}`.trim();
+    }
+    return ingredient.text || ingredient.item || '';
+  }).join('\n');
+}
+
+export function parseRecipeEditLines(value) {
+  return String(value || '').split('\n').map((line) => line.trim()).filter(Boolean);
+}
+
 export function isKnownRecipeUnit(unit) {
   return RECIPE_UNITS.includes(normalizeRecipeUnit(unit));
 }
@@ -144,6 +157,32 @@ export function normalizeRecipeImport(payload) {
       : null,
   };
   return { recipe, warnings, unknownFields, unknownUnits };
+}
+
+export function applyRecipePartEdit(recipe, part, edit) {
+  const payload = { ...recipe };
+  if (part === 'ingredients') {
+    const sections = recipe.sections?.length ? recipe.sections : [{ name: '', ingredients: [] }];
+    payload.sections = sections.map((section, index) => ({
+      name: section.name || '',
+      ingredients: parseRecipeEditLines(edit.sections?.[index]),
+    }));
+  } else if (part === 'steps') {
+    payload.steps = parseRecipeEditLines(edit)
+      .map((text, index) => ({
+        text,
+        ...(recipe.steps?.[index]?.tricks ? { tricks: recipe.steps[index].tricks } : {}),
+      }));
+  } else if (part === 'title-yield') {
+    payload.name = String(edit.name || '');
+    payload.yield = {
+      amount: Number(edit.yieldAmount) || null,
+      unit: recipe.yield?.unit || 'servings',
+    };
+  } else {
+    throw new Error(`Unknown recipe edit part: ${part}`);
+  }
+  return normalizeRecipeImport(payload).recipe;
 }
 
 export function parseRecipeImportJson(text) {

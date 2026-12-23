@@ -85,6 +85,33 @@ test('groups nutrition trends by target direction', () => {
   assert.match(chart, /Calories/);
 });
 
+test('renders nutrition target lines and ranges in charts', () => {
+  const chart = generateNutritionSvgChart([{
+    date: '2026-01-01',
+    values: { calories: 2000, protein: 130, fat: 70 },
+  }], [
+    { nutrientId: 'protein', type: 'minimum', value: 140, effectiveFrom: '2026-01-01' },
+    { nutrientId: 'fat', type: 'range', minValue: 60, maxValue: 80, effectiveFrom: '2026-01-01' },
+  ]);
+
+  assert.match(chart, /Protein target: 140/);
+  assert.match(chart, /<rect x="68"[^>]+opacity="0\.10"/);
+  assert.match(chart, /stroke-dasharray="5,4"/);
+});
+
+test('renders nutrition target revisions as effective-date segments', () => {
+  const chart = generateNutritionSvgChart([
+    { date: '2026-01-01', values: { protein: 120 } },
+    { date: '2026-01-10', values: { protein: 130 } },
+  ], [
+    { nutrientId: 'protein', type: 'minimum', value: 140, effectiveFrom: '2026-01-01' },
+    { nutrientId: 'protein', type: 'minimum', value: 150, effectiveFrom: '2026-01-05' },
+  ]);
+
+  assert.match(chart, /Protein target: 140/);
+  assert.match(chart, /Protein target: 150/);
+});
+
 test('renders a no-data message for an empty period', () => {
   assert.match(generateSvgChart([], { metricKind: 'quantitative' }), /No data in this period\./);
   assert.doesNotMatch(generateSvgChart([], { metricKind: 'quantitative' }), /<svg/);

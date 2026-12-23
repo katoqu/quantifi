@@ -1,4 +1,8 @@
-import { formatNutrientValue, NUTRIENTS } from './nutrition.js';
+import {
+  formatNutrientValue,
+  getNutritionTargetRevisionsForPeriod,
+  NUTRIENTS,
+} from './nutrition.js';
 
 function escapeSvgText(value) {
   return String(value).replace(/[&<>"']/g, (character) => ({
@@ -78,11 +82,11 @@ export function generateNutritionSvgChart(days, targets) {
 
   return Object.entries(classifyNutritionTargets(targets))
     .filter(([, nutrients]) => nutrients.length)
-    .map(([title, nutrients]) => renderNutritionSvgChart(days, nutrients, title))
+    .map(([title, nutrients]) => renderNutritionSvgChart(days, nutrients, title, targets))
     .join('');
 }
 
-function renderNutritionSvgChart(days, nutrients, groupTitle = '') {
+function renderNutritionSvgChart(days, nutrients, groupTitle = '', targets = []) {
   if (days.length === 0) {
     return '<div class="muted-text" style="text-align: center; padding: 40px;">No nutrition data in this period.</div>';
   }
@@ -113,10 +117,30 @@ function renderNutritionSvgChart(days, nutrients, groupTitle = '') {
       }))
       .filter((point) => typeof point.value === 'number' && Number.isFinite(point.value)),
   ]));
-  const caloriesTicks = getNutritionAxisTicks((valuesByNutrient.get('calories') || []).map((point) => point.value));
+  const chartStart = dates[0];
+  const chartEnd = dates.at(-1);
+  const targetRevisions = new Map(nutrients.map((nutrient) => [
+    nutrient.id,
+    getNutritionTargetRevisionsForPeriod(targets, nutrient.id, chartStart, chartEnd),
+  ]));
+  const targetValues = (nutrientId) => {
+    return (targetRevisions.get(nutrientId) || []).flatMap((target) => (
+      target.type === 'range'
+        ? [target.minValue, target.maxValue]
+        : [target.value]
+    )).filter(Number.isFinite);
+  };
+  const caloriesTicks = getNutritionAxisTicks([
+    ...(valuesByNutrient.get('calories') || []).map((point) => point.value),
+    ...targetValues('calories'),
+  ]);
   const gramsTicks = getNutritionAxisTicks(
-    nutrients.filter((nutrient) => nutrient.id !== 'calories')
-      .flatMap((nutrient) => valuesByNutrient.get(nutrient.id).map((point) => point.value))
+    [
+      ...nutrients.filter((nutrient) => nutrient.id !== 'calories')
+        .flatMap((nutrient) => valuesByNutrient.get(nutrient.id).map((point) => point.value)),
+      ...nutrients.filter((nutrient) => nutrient.id !== 'calories')
+        .flatMap((nutrient) => targetValues(nutrient.id)),
+    ]
   );
   const getY = (value, axis) => yMax - (value / axis.max) * (yMax - yMin);
   const yGridHtml = caloriesTicks.values.map((value) => {
@@ -175,6 +199,39 @@ function renderNutritionSvgChart(days, nutrients, groupTitle = '') {
 
     return `<path d="${path}" fill="none" stroke="${color}" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" />${marks}`;
   }).join('');
+  const targetHtml = nutrients.map((nutrient) => {
+    const revisions = (targetRevisions.get(nutrient.id) || [])
+      .slice()
+      .sort((a, b) => String(a.effectiveFrom).localeCompare(String(b.effectiveFrom)));
+    if (!revisions.length) return '';
+    const axis = nutrient.id === 'calories' ? caloriesTicks : gramsTicks;
+    const color = NUTRITION_SERIES_COLORS[nutrient.id];
+    return revisions.map((target, index) => {
+      const effectiveDate = new Date(`${target.effectiveFrom}T00:00:00`);
+      const nextEffectiveDate = revisions[index + 1]
+        ? new Date(`${revisions[index + 1].effectiveFrom}T00:00:00`)
+        : chartEnd;
+      const segmentStart = effectiveDate < chartStart ? chartStart : effectiveDate;
+      const segmentEnd = nextEffectiveDate > chartEnd ? chartEnd : nextEffectiveDate;
+      if (segmentEnd < segmentStart) return '';
+      const segmentX = chartStart.getTime() === chartEnd.getTime() ? xMin : getX(segmentStart);
+      const segmentEndX = chartStart.getTime() === chartEnd.getTime() ? xMax : getX(segmentEnd);
+      const width = Math.max(0, segmentEndX - segmentX);
+      if (target.type === 'range') {
+        const top = getY(target.maxValue, axis);
+        const bottom = getY(target.minValue, axis);
+        return `
+          <rect x="${segmentX}" y="${top}" width="${width}" height="${bottom - top}" fill="${color}" opacity="0.10" />
+          <line x1="${segmentX}" y1="${top}" x2="${segmentEndX}" y2="${top}" stroke="${color}" stroke-width="1.5" stroke-dasharray="5,4" opacity="0.8" />
+          <line x1="${segmentX}" y1="${bottom}" x2="${segmentEndX}" y2="${bottom}" stroke="${color}" stroke-width="1.5" stroke-dasharray="5,4" opacity="0.8" />
+        `;
+      }
+      const y = getY(target.value, axis);
+      return `<line x1="${segmentX}" y1="${y}" x2="${segmentEndX}" y2="${y}" stroke="${color}" stroke-width="1.5" stroke-dasharray="5,4" opacity="0.8">
+        <title>${escapeSvgText(nutrient.label)} target: ${target.value}</title>
+      </line>`;
+    }).join('');
+  }).join('');
   const legendHtml = nutrients.map((nutrient) => `
     <span class="nutrition-chart-legend-item" role="listitem">
       <span class="nutrition-chart-legend-swatch" style="background: ${NUTRITION_SERIES_COLORS[nutrient.id]};"></span>
@@ -193,6 +250,7 @@ function renderNutritionSvgChart(days, nutrients, groupTitle = '') {
       ${xGridHtml}
       <text x="18" y="${(yMin + yMax) / 2}" transform="rotate(-90 18 ${(yMin + yMax) / 2})" font-size="10" fill="var(--muted, #64748b)" text-anchor="middle">Calories (kcal)</text>
       <text x="${width - 10}" y="${(yMin + yMax) / 2}" transform="rotate(90 ${width - 10} ${(yMin + yMax) / 2})" font-size="10" fill="var(--muted, #64748b)" text-anchor="middle">Grams (g)</text>
+      ${targetHtml}
       ${seriesHtml}
     </svg>
   `;

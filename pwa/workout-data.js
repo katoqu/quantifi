@@ -226,7 +226,8 @@ export async function saveWorkoutSession(plan, {
     const sets = exercise.sets.map((set) => normalizeStrengthSet(
       set.loadValue ?? set.loadKg ?? set.load_kg,
       strengthMeasure === 'duration' ? set.durationSeconds : set.reps,
-      strengthMeasure
+      strengthMeasure,
+      set.tempo
     ));
     const skippedSets = Math.max(0, Number(planned.targetSets) - sets.length);
     if (exercise.skippedSets !== undefined && exercise.skippedSets !== skippedSets) {

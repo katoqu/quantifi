@@ -1,4 +1,5 @@
 import { computeStrengthValue } from './strength.js';
+import { normalizeTempo } from './tempo.js';
 
 export function validateWorkoutPlan(plan) {
   const name = String(plan.name || '').trim();
@@ -27,9 +28,14 @@ export function validateWorkoutPlan(plan) {
         : 'Target reps must be a whole number greater than zero.');
     }
     exerciseMetricIds.add(metricId);
-    return strengthMeasure === 'duration'
-      ? { metricId, targetSets, strengthMeasure, targetDurationSeconds: targetValue }
-      : { metricId, targetSets, strengthMeasure, targetReps: targetValue };
+    const tempo = normalizeTempo(exercise.targetTempo);
+    return {
+      metricId,
+      targetSets,
+      strengthMeasure,
+      ...(strengthMeasure === 'duration' ? { targetDurationSeconds: targetValue } : { targetReps: targetValue }),
+      ...(tempo ? { targetTempo: tempo } : {}),
+    };
   });
 
   const outcomeMetrics = Array.isArray(plan.outcomeMetrics) ? plan.outcomeMetrics : [];

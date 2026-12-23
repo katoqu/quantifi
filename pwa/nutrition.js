@@ -150,6 +150,35 @@ export function formatNutritionTarget(target, nutrient) {
   return `${formatNutrientValue(target.minValue, nutrient)} – ${formatNutrientValue(target.maxValue, nutrient)}`;
 }
 
+function nutritionDateKey(value) {
+  if (value instanceof Date) {
+    const year = value.getFullYear();
+    const month = String(value.getMonth() + 1).padStart(2, '0');
+    const day = String(value.getDate()).padStart(2, '0');
+    return `${year}-${month}-${day}`;
+  }
+  return String(value || '').slice(0, 10);
+}
+
+export function getEffectiveNutritionTarget(targets, nutrientId, date) {
+  const dateKey = nutritionDateKey(date);
+  return (targets || [])
+    .filter((target) => target.nutrientId === nutrientId && String(target.effectiveFrom || '') <= dateKey)
+    .sort((a, b) => String(b.effectiveFrom).localeCompare(String(a.effectiveFrom)))[0] || null;
+}
+
+export function getNutritionTargetRevisionsForPeriod(targets, nutrientId, startDate, endDate) {
+  const startKey = nutritionDateKey(startDate);
+  const endKey = nutritionDateKey(endDate);
+  const revisions = (targets || [])
+    .filter((target) => target.nutrientId === nutrientId
+      && String(target.effectiveFrom || '') > startKey
+      && String(target.effectiveFrom || '') <= endKey)
+    .sort((a, b) => String(a.effectiveFrom).localeCompare(String(b.effectiveFrom)));
+  const initial = getEffectiveNutritionTarget(targets, nutrientId, startKey);
+  return initial ? [initial, ...revisions.filter((target) => target.effectiveFrom !== initial.effectiveFrom)] : revisions;
+}
+
 export function filterNutritionDaysForPeriod(days, period, maxDate = new Date()) {
   const startDate = getStartDateForPeriod(period, maxDate);
   startDate.setHours(0, 0, 0, 0);
