@@ -771,6 +771,19 @@ button:hover { filter: brightness(0.98); }
   margin: 0;
 }
 
+.tab-visibility-settings {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+  gap: 10px 16px;
+}
+
+.tab-visibility-option {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-weight: 600;
+}
+
 .settings-panel .settings-mode-switch {
   display: inline-flex;
   gap: 0;
@@ -1970,6 +1983,15 @@ main {
 .segmented-control .segment.active {
   background: var(--primary);
   color: white !important;
+}
+
+.book-status-tabs {
+  width: 100%;
+  margin-top: 0;
+}
+
+.book-status-tabs .segment {
+  flex: 1;
 }
 
 .chart-container svg {

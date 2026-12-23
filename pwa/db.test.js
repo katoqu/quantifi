@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 
 const stores = new Map();
-for (const storeName of ['categories', 'metrics', 'entries', 'changeEvents', 'nutritionDays', 'nutritionTargets', 'recipes']) {
+for (const storeName of ['categories', 'metrics', 'entries', 'changeEvents', 'nutritionDays', 'nutritionTargets', 'recipes', 'books']) {
   stores.set(storeName, new Map());
 }
 
@@ -487,4 +487,29 @@ test('stores dated nutrition target revisions and includes them in CSV backup ro
   assert.equal(restored.length, 3);
   assert.equal(restored.find((target) => target.id === 'protein-2026-11-08').value, 140);
   assert.equal(restored.find((target) => target.nutrientId === 'calories').maxValue, 2300);
+});
+
+test('includes books in CSV backup round-trips', async () => {
+  const { exportDataAsCsv, importCsvText, listBooks, saveBook } = await import('./db.js');
+  await saveBook({
+    title: 'Dune',
+    author: 'Frank Herbert',
+    status: 'read',
+    genres: ['Science Fiction', 'Classic'],
+    rating: 5,
+    comment: 'A favorite',
+    link: 'https://example.com/dune',
+  });
+
+  const csv = await exportDataAsCsv();
+  assert.match(csv, /RowType/);
+  assert.match(csv, /book/);
+  stores.get('books').clear();
+  const imported = await importCsvText(csv);
+  assert.equal(imported.books, 1);
+  const restored = await listBooks();
+  assert.equal(restored.length, 1);
+  assert.equal(restored[0].title, 'Dune');
+  assert.deepEqual(restored[0].genres, ['Science Fiction', 'Classic']);
+  assert.equal(restored[0].rating, 5);
 });

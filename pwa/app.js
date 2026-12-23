@@ -28,6 +28,9 @@ import {
   listRecipes,
   saveRecipe,
   deleteRecipe,
+  listBooks,
+  saveBook,
+  deleteBook,
   seedBaseRecipes,
   STORE_NAMES,
 } from './db.js';
@@ -59,6 +62,7 @@ import {
 } from './workout-data.js';
 import { mountWorkoutsView } from './workouts-view.js';
 import { mountRecipesView } from './recipes-view.js';
+import { mountBooksView } from './books-view.js';
 import { mountBackButtons, setBackButtonText } from './ui-buttons.js';
 import { renderActionButtons } from './ui-buttons.js';
 import {
@@ -230,6 +234,7 @@ const ui = {
   settingsCategoriesPanel: document.querySelector('#settingsCategoriesPanel'),
   settingsMetricsPanel: document.querySelector('#settingsMetricsPanel'),
   showArchivedMetricsToggle: document.querySelector('#showArchivedMetricsToggle'),
+  tabVisibilitySettings: document.querySelector('#tabVisibilitySettings'),
   backupReminderBanner: document.querySelector('#backupReminderBanner'),
   unsavedCount: document.querySelector('#unsavedCount'),
   backupExportButton: document.querySelector('#backupExportButton'),
@@ -256,6 +261,58 @@ const ui = {
 };
 
 mountBackButtons(document);
+
+const TAB_VISIBILITY_KEY = 'quantifi-visible-tabs';
+const OPTIONAL_TABS = [
+  { id: 'workouts', label: 'Workouts' },
+  { id: 'nutrition', label: 'Nutrition' },
+  { id: 'recipes', label: 'Recipes' },
+  { id: 'books', label: 'Books' },
+  { id: 'log', label: 'Trials' },
+];
+
+function loadVisibleOptionalTabs() {
+  try {
+    const saved = JSON.parse(localStorage.getItem(TAB_VISIBILITY_KEY));
+    if (Array.isArray(saved)) {
+      const knownIds = new Set(OPTIONAL_TABS.map((tab) => tab.id));
+      return new Set(saved.filter((id) => knownIds.has(id)));
+    }
+  } catch {
+    // Fall back to the default of showing every tab.
+  }
+  return new Set(OPTIONAL_TABS.map((tab) => tab.id));
+}
+
+let visibleOptionalTabs = loadVisibleOptionalTabs();
+
+function applyTabVisibility() {
+  ui.tabs.forEach((tab) => {
+    const tabId = tab.dataset.view;
+    if (tabId === 'home' || tabId === 'settings') {
+      tab.classList.remove('hidden');
+      return;
+    }
+    tab.classList.toggle('hidden', !visibleOptionalTabs.has(tabId));
+  });
+
+  if (ui.tabVisibilitySettings) {
+    ui.tabVisibilitySettings.innerHTML = OPTIONAL_TABS.map((tab) => `
+      <label class="checkbox-label tab-visibility-option">
+        <input type="checkbox" data-visible-tab="${tab.id}" ${visibleOptionalTabs.has(tab.id) ? 'checked' : ''} />
+        ${tab.label}
+      </label>
+    `).join('');
+  }
+
+  const activeTab = ui.tabs.find((tab) => tab.classList.contains('active'));
+  if (activeTab?.classList.contains('hidden')) {
+    const homeTab = ui.tabs.find((tab) => tab.dataset.view === 'home');
+    homeTab?.click();
+  }
+}
+
+applyTabVisibility();
 
 let deferredPrompt = null;
 let addSelectedMetricId = null;
@@ -288,6 +345,11 @@ const recipesView = mountRecipesView(document.querySelector('#recipesApp'), {
   listRecipes,
   saveRecipe,
   deleteRecipe,
+});
+const booksView = mountBooksView(document.querySelector('#booksApp'), {
+  listBooks,
+  saveBook,
+  deleteBook,
 });
 
 let editingEventId = null;
@@ -943,6 +1005,7 @@ async function renderAll() {
   await renderStats();
   await renderSettings();
   await workoutsView.render();
+  await booksView.render();
   await renderNutrition();
 }
 
@@ -1867,6 +1930,15 @@ ui.showArchivedMetricsToggle.addEventListener('change', async () => {
   await Promise.all([renderHome(), renderStats()]);
 });
 
+ui.tabVisibilitySettings?.addEventListener('change', (event) => {
+  const checkbox = event.target.closest('[data-visible-tab]');
+  if (!checkbox) return;
+  if (checkbox.checked) visibleOptionalTabs.add(checkbox.dataset.visibleTab);
+  else visibleOptionalTabs.delete(checkbox.dataset.visibleTab);
+  localStorage.setItem(TAB_VISIBILITY_KEY, JSON.stringify([...visibleOptionalTabs]));
+  applyTabVisibility();
+});
+
 async function renderSettings() {
   activateSettingsMode(settingsMode);
   ui.showArchivedMetricsToggle.checked = showArchivedMetrics;
@@ -2172,6 +2244,9 @@ ui.tabs.forEach((tab) => {
     }
     if (tab.dataset.view === 'recipes') {
       await recipesView.render();
+    }
+    if (tab.dataset.view === 'books') {
+      await booksView.render();
     }
     if (tab.dataset.view === 'nutrition') {
       setNutritionSection('trends');

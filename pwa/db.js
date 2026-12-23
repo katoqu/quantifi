@@ -9,7 +9,7 @@ import { normalizeRecipeImport } from './recipe-model.js';
 import { DUMMY_RECIPES } from './dummy-recipes.js';
 
 const DB_NAME = 'quantifi-pwa';
-const DB_VERSION = 6;
+const DB_VERSION = 7;
 
 export const STORE_NAMES = {
   categories: 'categories',
@@ -21,6 +21,7 @@ export const STORE_NAMES = {
   nutritionDays: 'nutritionDays',
   nutritionTargets: 'nutritionTargets',
   recipes: 'recipes',
+  books: 'books',
 };
 
 let dbPromise;
@@ -124,6 +125,49 @@ export async function saveRecipe(payload) {
 export async function deleteRecipe(id) {
   if (!id) throw new Error('A recipe ID is required.');
   return deleteRecord(STORE_NAMES.recipes, id);
+}
+
+export async function listBooks() {
+  const books = await getAll(STORE_NAMES.books);
+  return books.sort((a, b) => String(a.title || '').localeCompare(String(b.title || ''), undefined, { sensitivity: 'base' }));
+}
+
+export async function saveBook(payload) {
+  const title = String(payload.title || '').trim();
+  if (!title) throw new Error('Enter a book title.');
+  const author = String(payload.author || '').trim();
+  if (!author) throw new Error('Enter an author.');
+  const status = String(payload.status || '').trim().toLowerCase();
+  if (!['read', 'to read'].includes(status)) throw new Error('Choose Read or To read.');
+  const rating = payload.rating === null || payload.rating === '' || payload.rating === undefined
+    ? null
+    : Number(payload.rating);
+  if (rating !== null && (!Number.isInteger(rating) || rating < 1 || rating > 5)) {
+    throw new Error('Rating must be a whole number from 1 to 5.');
+  }
+  const genres = Array.isArray(payload.genres)
+    ? payload.genres
+    : String(payload.genres || '').split(',').map((genre) => genre.trim()).filter(Boolean);
+  const existing = payload.id ? await getRecord(STORE_NAMES.books, payload.id) : null;
+  const book = {
+    id: payload.id || uid(),
+    title,
+    author,
+    status,
+    genres: [...new Set(genres.map((genre) => String(genre).trim()).filter(Boolean))],
+    rating,
+    comment: String(payload.comment || '').trim(),
+    link: String(payload.link || '').trim(),
+    createdAt: existing?.createdAt || nowIso(),
+    updatedAt: nowIso(),
+  };
+  await putRecord(STORE_NAMES.books, book);
+  return book;
+}
+
+export async function deleteBook(id) {
+  if (!id) throw new Error('A book ID is required.');
+  return deleteRecord(STORE_NAMES.books, id);
 }
 
 export async function seedBaseRecipes() {
@@ -734,6 +778,7 @@ export async function importCsvText(csvText) {
     workoutSessions: 0,
     nutritionDays: 0,
     nutritionTargets: 0,
+    books: 0,
   };
 
   const existingEntries = await listEntries();
@@ -786,6 +831,36 @@ export async function importCsvText(csvText) {
 
   for (const row of rows) {
     const rowType = String(row.RowType || '').trim().toLowerCase();
+    if (rowType === 'book') {
+      const title = String(row.BookTitle || '').trim();
+      const author = String(row.Author || '').trim();
+      if (!title) continue;
+      let genres = [];
+      try {
+        const parsed = JSON.parse(String(row.Genres || '[]'));
+        genres = Array.isArray(parsed) ? parsed : [];
+      } catch {
+        genres = String(row.Genres || '').split(',').map((genre) => genre.trim()).filter(Boolean);
+      }
+      const status = String(row.Status || '').trim().toLowerCase();
+      const existing = (await listBooks()).find((book) =>
+        book.title.toLowerCase() === title.toLowerCase()
+        && book.author.toLowerCase() === author.toLowerCase()
+      );
+      if (!existing) {
+        await saveBook({
+          title,
+          author,
+          status: status === 'read' ? 'read' : 'to read',
+          genres,
+          rating: row.Rating || null,
+          comment: row.Comment || '',
+          link: row.Link || '',
+        });
+        imported.books += 1;
+      }
+      continue;
+    }
     if (rowType === 'metric') {
       const categoryName = String(row.Category || '').trim().toLowerCase();
       const targetCategory = categoryName ? await getOrCreateCategory(categoryName) : null;
@@ -1000,7 +1075,7 @@ export async function getOrCreateCategory(name) {
 }
 
 export async function exportDataAsCsv() {
-  const [categories, metrics, entries, changeEvents, workoutPlans, workoutSessions, nutritionTargets] = await Promise.all([
+  const [categories, metrics, entries, changeEvents, workoutPlans, workoutSessions, nutritionTargets, books] = await Promise.all([
     listCategories(),
     listMetrics(true),
     listEntries(),
@@ -1008,6 +1083,7 @@ export async function exportDataAsCsv() {
     getAll(STORE_NAMES.workoutPlans),
     getAll(STORE_NAMES.workoutSessions),
     listNutritionTargets(),
+    listBooks(),
   ]);
 
   const categoryMap = Object.fromEntries(categories.map((category) => [category.id, category.name]));
@@ -1016,6 +1092,7 @@ export async function exportDataAsCsv() {
     'RowType', 'Date', 'Category', 'Metric', 'Description', 'Archived', 'Value', 'Unit',
     'Type', 'Kind', 'StrengthMeasure', 'Min', 'Max', 'HigherIsBetter', 'Target', 'LoadValue', 'Sets', 'Title',
     'Notes', 'EndDate', 'RecordId', 'MetricId', 'WorkoutSessionId', 'WorkoutPlanId', 'WorkoutData', 'NutritionData', 'NutritionId', 'TargetData', 'Aliases',
+    'BookTitle', 'Author', 'Status', 'Genres', 'Rating', 'Comment', 'Link',
   ];
   const toRow = (values) => headers.map((header) => values[header] ?? '');
   const rows = [
@@ -1099,6 +1176,17 @@ export async function exportDataAsCsv() {
       Date: target.effectiveFrom,
       RecordId: target.id,
       TargetData: JSON.stringify(target),
+    })),
+    ...books.map((book) => toRow({
+      RowType: 'book',
+      BookTitle: book.title || '',
+      Author: book.author || '',
+      Status: book.status || '',
+      Genres: JSON.stringify(book.genres || []),
+      Rating: book.rating ?? '',
+      Comment: book.comment || '',
+      Link: book.link || '',
+      RecordId: book.id,
     })),
   ];
 
