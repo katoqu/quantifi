@@ -32,7 +32,7 @@ export function mountNutritionView(root, {
   onVisibilityChanged,
   incrementUnsavedCount,
 }) {
-  const element = (id) => root.querySelector(`#${id}`);
+  const element = (id) => root.querySelector(`#${id}`) || document.getElementById(id);
   const visibilityKey = 'quantifi-nutrition-visible-nutrients';
   const migrationKey = 'quantifi-nutrition-vegetables-visible-migrated';
   let pendingImport = null;
