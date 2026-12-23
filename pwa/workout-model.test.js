@@ -84,14 +84,29 @@ test('summarizes exercise progress and outcome trends within the selected block'
       { metricId: 'weight', value: 78, recordedAt: '2026-01-29T08:00:00Z' },
       { metricId: 'weight', value: 79, recordedAt: '2026-02-01T08:00:00Z' },
     ],
-    metrics: [{ id: 'weight', name: 'body weight' }],
+    metrics: [
+      { id: 'bench', name: 'Bench press' },
+      { id: 'weight', name: 'body weight' },
+    ],
     startAt: '2026-01-01T00:00:00Z',
     endAt: '2026-01-31T23:59:59Z',
   });
 
   assert.equal(summary.sessionsCompleted, 2);
+  assert.equal(summary.exerciseProgress[0].metricName, 'Bench press');
   assert.equal(summary.exerciseProgress[0].sessions, 2);
   assert.equal(summary.exerciseProgress[0].change, (55 * (1 + 8 / 30)) - (50 * (1 + 8 / 30)));
+  assert.deepEqual(
+    summary.exerciseProgress[0].sessionsDetail.map((session) => ({
+      completedSets: session.completedSets,
+      totalReps: session.totalReps,
+      totalVolume: session.totalVolume,
+    })),
+    [
+      { completedSets: 1, totalReps: 8, totalVolume: 400 },
+      { completedSets: 1, totalReps: 8, totalVolume: 440 },
+    ]
+  );
   assert.deepEqual(summary.outcomeProgress[0], {
     metricId: 'weight',
     metricName: 'body weight',

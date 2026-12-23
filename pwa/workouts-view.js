@@ -741,6 +741,9 @@ export function mountWorkoutsView(root, {
 
   function renderReview() {
     const workout = plans.find((plan) => plan.id === reviewPlanId);
+    const defaultRange = getPlanSessionDateRange(reviewPlanId);
+    const defaultStart = defaultRange ? dateInputValue(defaultRange.startAt) : '';
+    const defaultEnd = defaultRange ? dateInputValue(defaultRange.endAt) : '';
     const result = reviewResult ? `
       <div class="panel workout-review-result">
         <h3>${reviewResult.sessionsCompleted} workout${reviewResult.sessionsCompleted === 1 ? '' : 's'} completed</h3>
@@ -757,7 +760,15 @@ export function mountWorkoutsView(root, {
               detail = `Estimated 1RM: ${progress.firstValue.toFixed(1)} ${loadUnit} → ${progress.latestValue.toFixed(1)} ${loadUnit} (${sign}${progress.change.toFixed(1)} ${loadUnit} across ${progress.sessions} sessions).`;
             }
           }
-          return `<p><strong>${escapeHtml(metric?.name || 'Archived exercise')}:</strong> ${escapeHtml(detail)}</p>`;
+          const sessionSummary = progress.sessionsDetail?.length
+            ? ` ${progress.sessionsDetail.map((session) => {
+              const date = dateInputValue(session.recordedAt);
+              return progress.strengthMeasure === 'duration'
+                ? `${date}: ${session.bestDurationSeconds ?? '—'} sec best, ${session.completedSets} sets, ${session.skippedSets} skipped`
+                : `${date}: ${session.totalReps} reps, ${session.totalVolume} ${loadUnit} volume, ${session.estimatedOneRepMax?.toFixed?.(1) ?? '—'} ${loadUnit} est. 1RM`;
+            }).join('; ')}`
+            : '';
+          return `<p><strong>${escapeHtml(progress.metricName || metric?.name || 'Archived exercise')}:</strong> ${escapeHtml(detail)}${escapeHtml(sessionSummary)}</p>`;
         }).join('')}
         ${reviewResult.outcomeProgress.length ? '<h4>Outcome metrics</h4>' : ''}
         ${reviewResult.outcomeProgress.map((progress) => {
@@ -774,6 +785,11 @@ export function mountWorkoutsView(root, {
             : ` (${progress.firstValue}${unit} → ${progress.latestValue}${unit})`;
           return `<p><strong>${escapeHtml(progress.metricName)}:</strong> ${escapeHtml(label)}${escapeHtml(values)}</p>`;
         }).join('')}
+        <div class="workout-review-export">
+          ${renderButton({ label: 'Copy review JSON', attributes: { 'data-copy-review-json': true } })}
+          ${renderButton({ label: 'Download review JSON', attributes: { 'data-download-review-json': true } })}
+        </div>
+        <p data-review-export-status class="muted-text" aria-live="polite"></p>
         <p class="muted-text">These trends overlap in time; they do not show that the workout caused the changes.</p>
       </div>
     ` : '';
@@ -783,14 +799,38 @@ export function mountWorkoutsView(root, {
         <p class="muted-text">Compare strength progress and linked metric trends for dates you choose.</p>
         <form id="workoutReviewForm" class="stacked-form">
           <div class="strength-grid">
-            <label>Start date<input type="date" name="reviewStart" required /></label>
-            <label>End date<input type="date" name="reviewEnd" required /></label>
+            <label>Start date<input type="date" name="reviewStart" value="${defaultStart}" required /></label>
+            <label>End date<input type="date" name="reviewEnd" value="${defaultEnd}" required /></label>
           </div>
           <button type="submit" class="primary">Review progress</button>
         </form>
       </div>
       ${result}
     `;
+  }
+
+  function getPlanSessionDateRange(planId) {
+    const planSessions = sessions
+      .filter((session) => session.planId === planId)
+      .map((session) => new Date(session.recordedAt))
+      .filter((date) => !Number.isNaN(date.getTime()))
+      .sort((a, b) => a - b);
+    if (!planSessions.length) return null;
+    return { startAt: planSessions[0].toISOString(), endAt: planSessions.at(-1).toISOString() };
+  }
+
+  function buildReviewExport() {
+    const workout = plans.find((plan) => plan.id === reviewPlanId);
+    const range = reviewRange || getPlanSessionDateRange(reviewPlanId);
+    return {
+      format: 'quantifi-workout-review',
+      version: 1,
+      generatedAt: new Date().toISOString(),
+      workout: workout ? { id: workout.id, name: workout.name } : null,
+      range: range ? { startAt: range.startAt, endAt: range.endAt } : null,
+      summary: reviewResult,
+      interpretationCaution: 'These trends overlap in time; they do not establish that the workout caused outcome changes.',
+    };
   }
 
   function capturePlanFormValues() {
@@ -1147,6 +1187,7 @@ export function mountWorkoutsView(root, {
     } else if (action === 'review') {
       reviewPlanId = plan.id;
       reviewResult = null;
+      reviewRange = null;
       mode = 'review';
       render();
     } else if (action === 'edit') {
@@ -1239,6 +1280,29 @@ export function mountWorkoutsView(root, {
         const parts = getPickerParts(picker);
         setMetricPickerOpen(false, parts.suggestionsContainer, parts.searchInput, parts.expandButton);
       });
+    }
+
+    if (event.target.closest('[data-copy-review-json]')) {
+      const status = root.querySelector('[data-review-export-status]');
+      try {
+        if (!navigator.clipboard?.writeText) throw new Error('Clipboard access is unavailable.');
+        await navigator.clipboard.writeText(JSON.stringify(buildReviewExport(), null, 2));
+        if (status) status.textContent = 'Review JSON copied.';
+      } catch (error) {
+        if (status) status.textContent = `Could not copy review JSON: ${error.message}`;
+      }
+      return;
+    }
+    if (event.target.closest('[data-download-review-json]')) {
+      const workout = plans.find((plan) => plan.id === reviewPlanId);
+      const blob = new Blob([JSON.stringify(buildReviewExport(), null, 2)], { type: 'application/json' });
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement('a');
+      link.href = url;
+      link.download = `${(workout?.name || 'workout-review').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'workout-review'}.json`;
+      link.click();
+      URL.revokeObjectURL(url);
+      return;
     }
 
     const sessionExerciseCard = event.target.closest('[data-session-exercise]');

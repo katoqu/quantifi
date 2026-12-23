@@ -107,8 +107,10 @@ export function summarizeWorkoutBlock({ plan, sessions, entries, metrics, startA
     sessionEntryMap.set(entry.workoutSessionId, group);
   }
 
+  const metricMap = new Map(metrics.map((metric) => [metric.id, metric]));
   const exerciseProgress = planExercises.map((exercise) => {
     const readings = [];
+    const sessionDetails = [];
     for (const session of includedSessions) {
       const matchingEntry = (sessionEntryMap.get(session.id) || [])
         .find((entry) => entry.metricId === exercise.metricId);
@@ -117,20 +119,60 @@ export function summarizeWorkoutBlock({ plan, sessions, entries, metrics, startA
         ? getEntryBestDuration(matchingEntry)
         : getEntryBestEstimatedOneRepMax(matchingEntry);
       if (best !== null && Number.isFinite(best)) readings.push(best);
+
+      if (matchingEntry) {
+        const sets = Array.isArray(matchingEntry.sets) ? matchingEntry.sets : [];
+        const loads = sets
+          .map((set) => Number(set.loadValue ?? set.loadKg ?? set.load_kg))
+          .filter(Number.isFinite);
+        const reps = sets
+          .map((set) => Number(set.reps))
+          .filter(Number.isFinite);
+        const durations = sets
+          .map((set) => Number(set.durationSeconds))
+          .filter(Number.isFinite);
+        const tempos = [...new Set(sets.map((set) => set.tempo).filter(Boolean))];
+        const sessionExercise = (session.exercises || [])
+          .find((item) => item.metricId === exercise.metricId);
+        sessionDetails.push({
+          recordedAt: session.recordedAt,
+          completedSets: sets.length,
+          skippedSets: Number(sessionExercise?.skippedSets) || 0,
+          ...(strengthMeasure === 'duration'
+            ? {
+              bestDurationSeconds: durations.length ? Math.max(...durations) : null,
+              totalDurationSeconds: durations.reduce((sum, value) => sum + value, 0),
+              maxAddedLoad: loads.length ? Math.max(...loads) : null,
+            }
+            : {
+              bestLoad: loads.length ? Math.max(...loads) : null,
+              totalReps: reps.reduce((sum, value) => sum + value, 0),
+              totalVolume: sets.reduce((sum, set) => sum + (Number(set.loadValue ?? set.loadKg ?? set.load_kg ?? 0) * Number(set.reps ?? 0)), 0),
+              estimatedOneRepMax: best,
+            }),
+          tempos,
+        });
+      }
     }
     const first = readings[0] ?? null;
     const latest = readings.at(-1) ?? null;
     return {
       metricId: exercise.metricId,
+      metricName: metricMap.get(exercise.metricId)?.name || 'Unknown exercise',
       strengthMeasure: exercise.strengthMeasure || 'reps',
+      targetSets: exercise.targetSets ?? null,
+      ...(exercise.strengthMeasure === 'duration'
+        ? { targetDurationSeconds: exercise.targetDurationSeconds ?? null }
+        : { targetReps: exercise.targetReps ?? null }),
+      ...(exercise.targetTempo ? { targetTempo: exercise.targetTempo } : {}),
       sessions: readings.length,
       firstValue: first,
       latestValue: latest,
       change: readings.length < 2 ? null : latest - first,
+      sessionsDetail: sessionDetails,
     };
   });
 
-  const metricMap = new Map(metrics.map((metric) => [metric.id, metric]));
   const outcomeProgress = (plan.outcomeMetrics || []).map((outcome) => {
     const readings = entries
       .filter((entry) => entry.metricId === outcome.metricId)
