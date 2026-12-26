@@ -486,6 +486,15 @@
             </div>
             <form id="metricForm" class="stacked-form" style="display: none;">
               <label>
+                Kind
+                <select id="metricKind">
+                  <option value="quantitative">Quantitative</option>
+                  <option value="count">Count</option>
+                  <option value="score">Score</option>
+                  <option value="strength_session">Strength session</option>
+                </select>
+              </label>
+              <label>
                 Name
                 <input type="text" id="metricName" required />
               </label>
@@ -497,11 +506,11 @@
                 Category (optional)
                 <select id="metricCategory"></select>
               </label>
-              <label>
+              <label id="metricUnitField">
                 Unit
                 <input type="text" id="metricUnit" placeholder="kg, steps, score" />
               </label>
-              <label>
+              <label id="metricTypeField">
                 Type
                 <select id="metricType">
                   <option value="float">Decimal</option>
@@ -509,20 +518,33 @@
                   <option value="integer_range">Number in a range</option>
                 </select>
               </label>
-              <label>
-                Kind
-                <select id="metricKind">
-                  <option value="quantitative">Quantitative</option>
-                  <option value="count">Count</option>
-                  <option value="score">Score</option>
-                  <option value="strength_session">Strength session</option>
-                </select>
-              </label>
               <label id="strengthMeasureField" class="hidden">
                 Strength measure
                 <select id="strengthMeasure">
                   <option value="reps">Reps</option>
                   <option value="duration">Duration</option>
+                </select>
+              </label>
+              <label id="strengthLoadRoleField" class="hidden">
+                Load role
+                <select id="strengthLoadRole">
+                  <option value="">Default (optional)</option>
+                  <option value="none">None — bodyweight</option>
+                  <option value="optional">Optional — added weight</option>
+                  <option value="required">Required — working weight</option>
+                </select>
+              </label>
+              <label id="strengthUnitField" class="hidden">
+                Load unit
+                <select id="strengthUnit">
+                  <option value="kg">kg</option>
+                  <option value="lb">lb</option>
+                </select>
+              </label>
+              <label id="strengthPrimaryField" class="hidden">
+                Home card headline
+                <select id="strengthPrimary">
+                  <option value="">Automatic</option>
                 </select>
               </label>
               <div class="metric-edit-buttons">

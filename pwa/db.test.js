@@ -128,13 +128,14 @@ test('deletes archived metrics and their entries but refuses active metrics', as
 test('seeds the bundled dummy recipes only when the recipe store is empty', async () => {
   stores.get('recipes').clear();
   const { seedBaseRecipes, listRecipes } = await import('./db.js');
+  const { DUMMY_RECIPES } = await import('./dummy-recipes.js');
 
   assert.equal(await seedBaseRecipes(), true);
   const recipes = await listRecipes();
-  assert.equal(recipes.length, 3);
-  assert.ok(recipes.some((recipe) => recipe.name === 'Kartoffel-Lachs-Pfanne'));
-  assert.ok(recipes.some((recipe) => recipe.name === 'Rotes Linsen-Curry'));
-  assert.ok(recipes.some((recipe) => recipe.name === 'Haferflocken-Apfel-Auflauf'));
+  assert.equal(recipes.length, DUMMY_RECIPES.length);
+  for (const dummy of DUMMY_RECIPES) {
+    assert.ok(recipes.some((recipe) => recipe.name === dummy.name));
+  }
   assert.equal(await seedBaseRecipes(), false);
 });
 

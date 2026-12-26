@@ -1588,6 +1588,12 @@ input[type="checkbox"] {
   color: var(--text);
 }
 
+.metric-value-secondary {
+  margin-left: 6px;
+  font-size: 0.75rem;
+  color: var(--muted);
+}
+
 .metric-date {
   font-size: 0.7rem;
   color: var(--muted);

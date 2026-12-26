@@ -3,6 +3,7 @@ import { mountStrengthSetEditor, resolveStrengthSetPrefill } from './strength-se
 import { summarizeWorkoutBlock, validateWorkoutPlan } from './workout-model.js';
 import { findWorkoutMetricMatches, parseWorkoutImportJson } from './workout-import.js';
 import { renderBackButton, renderButton, renderIconButton } from './ui-buttons.js';
+import { resolveLoadRole } from './strength-metric.js';
 
 const CREATE_IMPORTED_METRIC = '__create_new__';
 
@@ -626,7 +627,12 @@ export function mountWorkoutsView(root, {
       const actionButton = isEditing
         ? '<button type="button" class="primary" data-finish-edit>Done editing</button>'
         : '<button type="button" class="primary" data-finish-exercise>Finish exercise</button><p class="muted-text">Remaining sets are skipped.</p>';
-      const loadLabel = `<label>Load (${escapeHtml(loadUnit)})${duration ? ' (optional)' : ''}<input type="number" class="workout-load" min="0" step="0.5" value="${escapeHtml(previousLoad)}" ${duration ? '' : 'required'} /></label>`;
+      const loadRole = metric?.loadRole ? resolveLoadRole(metric) : null;
+      const loadLabelText = loadRole === 'optional'
+        ? `Added weight (${escapeHtml(loadUnit)}, optional)`
+        : `Load (${escapeHtml(loadUnit)})${duration && !loadRole ? ' (optional)' : ''}`;
+      const loadRequired = loadRole ? loadRole === 'required' : !duration;
+      const loadLabel = `<label${loadRole === 'none' ? ' class="hidden"' : ''}>${loadLabelText}<input type="number" class="workout-load" min="0" step="0.5" value="${loadRole === 'none' ? '' : escapeHtml(previousLoad)}"${loadRequired ? ' required' : ''}${loadRole === 'none' ? ' disabled' : ''} /></label>`;
       const measureLabel = `<label>${duration ? 'Hold (seconds)' : 'Reps'}<input type="number" class="workout-reps" min="${duration ? '0.01' : '1'}" step="${duration ? 'any' : '1'}" value="${targetValue}" required /></label>`;
       const tempoLabel = '<label>Tempo (eccentric-pause-concentric-pause)<input type="text" class="workout-tempo" inputmode="text" placeholder="3-1-1-0" /></label>';
       const stopwatch = duration ? `

@@ -51,6 +51,7 @@ import {
 } from './metric-filters.js';
 import { generateComparisonSvgChart, generateNutritionSvgChart, generateSvgChart, renderSparkline } from './chart.js';
 import { mountStrengthSetEditor, normalizeStrengthSet } from './strength-set-editor.js';
+import { computeHeadline, headlineOptions, headlineSeriesValue, resolveLoadRole } from './strength-metric.js';
 import { renderMetricPicker, setMetricPickerOpen } from './metric-picker.js';
 import {
   archiveWorkoutPlan,
@@ -128,10 +129,18 @@ const ui = {
   metricName: document.querySelector('#metricName'),
   metricCategory: document.querySelector('#metricCategory'),
   metricUnit: document.querySelector('#metricUnit'),
+  metricUnitField: document.querySelector('#metricUnitField'),
   metricType: document.querySelector('#metricType'),
+  metricTypeField: document.querySelector('#metricTypeField'),
   metricKind: document.querySelector('#metricKind'),
   strengthMeasureField: document.querySelector('#strengthMeasureField'),
   strengthMeasure: document.querySelector('#strengthMeasure'),
+  strengthLoadRoleField: document.querySelector('#strengthLoadRoleField'),
+  strengthLoadRole: document.querySelector('#strengthLoadRole'),
+  strengthUnitField: document.querySelector('#strengthUnitField'),
+  strengthUnit: document.querySelector('#strengthUnit'),
+  strengthPrimaryField: document.querySelector('#strengthPrimaryField'),
+  strengthPrimary: document.querySelector('#strengthPrimary'),
   metricDescription: document.querySelector('#metricDescription'),
   metricList: document.querySelector('#metricList'),
   metricSearch: document.querySelector('#metricSearch'),
@@ -229,7 +238,6 @@ const ui = {
   strengthAddSetButton: document.querySelector('#strengthAddSetButton'),
   strengthSetList: document.querySelector('#strengthSetList'),
   strengthBaseline: document.querySelector('#strengthBaseline'),
-  entryTargetAction: document.querySelector('#entryTargetAction'),
   targetActionField: document.querySelector('#targetActionField'),
   entryDatePills: document.querySelector('#entryDatePills'),
   entryDate: document.querySelector('#entryDate'),
@@ -944,18 +952,35 @@ async function syncAddFormMode() {
   if (isStrength) {
     const loadUnit = metric.unitName || 'kg';
     const strengthMeasure = metric.strengthMeasure || 'reps';
+    const loadRole = metric.loadRole ? resolveLoadRole(metric) : null;
     ui.strengthLoadLabel.textContent = `Load (${loadUnit})`;
     ui.strengthMeasureLabel.textContent = strengthMeasure === 'duration' ? 'Hold (seconds)' : 'Reps';
     ui.strengthRepsInput.step = strengthMeasure === 'duration' ? 'any' : '1';
     ui.strengthRepsInput.min = strengthMeasure === 'duration' ? '0.01' : '1';
     if (!strengthInputsDirty) ui.strengthRepsInput.value = strengthMeasure === 'duration' ? '30' : '5';
     ui.strengthLoadInput.required = false;
+    if (loadRole) {
+      const loadField = ui.strengthLoadInput.closest('label');
+      loadField?.classList.toggle('hidden', loadRole === 'none');
+      ui.strengthLoadInput.disabled = loadRole === 'none';
+      if (loadRole === 'none') {
+        ui.strengthLoadInput.value = '';
+      } else {
+        ui.strengthLoadLabel.textContent = loadRole === 'required'
+          ? `Load (${loadUnit})`
+          : `Added weight (${loadUnit}, optional)`;
+        ui.strengthLoadInput.required = loadRole === 'required';
+      }
+    } else {
+      ui.strengthLoadInput.closest('label')?.classList.remove('hidden');
+      ui.strengthLoadInput.disabled = false;
+    }
     strengthSetEditor.setLoadUnit(loadUnit);
     strengthSetEditor.setMeasure(strengthMeasure, Number(ui.strengthRepsInput.value));
     const [entries] = await Promise.all([listEntries()]);
     const metricEntries = entries.filter((entry) => entry.metricId === metric.id);
     const lastEntry = metricEntries.sort((a, b) => new Date(b.recordedAt) - new Date(a.recordedAt))[0];
-    if (strengthMeasure === 'duration' || suppressStrengthLoadPrefill) {
+    if (loadRole === 'none' || strengthMeasure === 'duration' || suppressStrengthLoadPrefill) {
       ui.strengthLoadInput.value = '';
     } else if (!strengthInputsDirty) {
       ui.strengthLoadInput.value = lastEntry?.loadValue ?? lastEntry?.loadKg ?? lastEntry?.value ?? 0;
@@ -1165,9 +1190,11 @@ async function renderHome() {
 
     const cleanValues = sortedEntries
       .map(e => metric.metricKind === 'strength_session'
-        ? (metric.strengthMeasure === 'duration'
-          ? computeDurationValue(e, 'Max Duration')
-          : computeStrengthValue(e, 'Total Volume'))
+        ? (metric.strengthPrimary
+          ? headlineSeriesValue(metric, e)
+          : (metric.strengthMeasure === 'duration'
+            ? computeDurationValue(e, 'Max Duration')
+            : computeStrengthValue(e, 'Total Volume')))
         : e.value)
       .filter(v => v !== null && v !== undefined && !Number.isNaN(v));
     const sparkValues = cleanValues.slice(-12);
@@ -1184,18 +1211,13 @@ async function renderHome() {
     
     let latestLabel = '—';
     let suffix = '';
+    let secondaryLabel = '';
     if (latest) {
       if (metric.metricKind === 'strength_session') {
-        if (metric.strengthMeasure !== 'duration' && Array.isArray(latest.sets) && latest.sets.length
-          && latest.sets.every((set) => set.loadValue === undefined && set.loadKg === undefined && set.load_kg === undefined)) {
-          latestLabel = Number(Math.max(...latest.sets.map((set) => Number(set.reps ?? 0)))).toFixed(0);
-          suffix = ' reps';
-        } else {
-          const aggValue = metric.strengthMeasure === 'duration'
-            ? computeDurationValue(latest, 'Max Duration')
-            : computeStrengthValue(latest, activeVizSettings.strengthAgg || 'Max Load');
-          latestLabel = aggValue !== null && aggValue !== undefined ? Number(aggValue).toFixed(1) : '—';
-          suffix = metric.strengthMeasure === 'duration' ? ' sec' : metric.unitName ? ` ${metric.unitName}` : '';
+        const headline = computeHeadline(metric, latest, { strengthAgg: activeVizSettings.strengthAgg });
+        if (headline?.primary) {
+          latestLabel = headline.primary;
+          secondaryLabel = headline.secondary || '';
         }
       } else {
         latestLabel = latest.value !== null && latest.value !== undefined ? latest.value : '—';
@@ -1204,6 +1226,9 @@ async function renderHome() {
     }
 
     const latestValueStr = latestLabel !== '—' ? `${latestLabel}${suffix}` : '';
+    const secondaryValueStr = latestValueStr && secondaryLabel
+      ? `<span class="metric-value-secondary">${secondaryLabel}</span>`
+      : '';
     const lastDateStr = latest ? new Date(latest.recordedAt).toLocaleDateString(undefined, { day: 'numeric', month: 'short' }) : '';
 
     let targetHtml = '';
@@ -1234,7 +1259,7 @@ async function renderHome() {
             ${metric.isArchived ? '<span class="archived-metric-badge">Archived</span>' : ''}
           </div>
           <div class="title-right">
-            ${latestValueStr ? `<span class="metric-value">${latestValueStr}</span>` : ''}
+            ${latestValueStr ? `<span class="metric-value">${latestValueStr}</span>${secondaryValueStr}` : ''}
             ${lastDateStr ? `<span class="metric-date">${lastDateStr}</span>` : ''}
           </div>
         </div>
@@ -1931,15 +1956,26 @@ async function renderSettings() {
         ui.metricType.value = selectedMetric.unitType || 'float';
         ui.metricKind.value = selectedMetric.metricKind || 'quantitative';
         ui.strengthMeasure.value = selectedMetric.strengthMeasure || 'reps';
+        ui.strengthLoadRole.value = selectedMetric.loadRole || '';
+        const strengthUnit = selectedMetric.unitName || 'kg';
+        // Preserve legacy custom units (e.g. 'st') instead of silently dropping them.
+        if (![...ui.strengthUnit.options].some((option) => option.value === strengthUnit)) {
+          ui.strengthUnit.add(new Option(strengthUnit, strengthUnit));
+        }
+        ui.strengthUnit.value = strengthUnit;
         ui.metricCategory.value = selectedMetric.categoryId || '';
         ui.metricForm.dataset.metricId = selectedMetric.id;
       }
       ui.archiveMetricEdit.textContent = selectedMetric.isArchived ? 'Unarchive' : 'Archive';
       ui.saveMetricEdit.textContent = 'Save changes';
-      ui.strengthMeasureField.classList.toggle('hidden', ui.metricKind.value !== 'strength_session');
+      syncStrengthFields();
+      ui.strengthPrimary.value = selectedMetric.strengthPrimary || '';
     }
   } else {
     ui.metricForm.dataset.metricId = '';
+    ui.strengthLoadRole.value = '';
+    ui.strengthUnit.value = 'kg';
+    ui.strengthPrimary.value = '';
     ui.deleteMetricEdit.hidden = true;
     ui.archiveMetricEdit.classList.add('hidden');
     ui.saveMetricEdit.textContent = 'Create metric';
@@ -1980,7 +2016,7 @@ function startMetricCreation() {
   metricSearchTerm = '';
   ui.metricSearch.value = '';
   ui.metricForm.reset();
-  ui.strengthMeasureField.classList.add('hidden');
+  hideStrengthFields();
   isAddingCategory = false;
   isEditingCategory = false;
   selectedCategoryForEdit = null;
@@ -2544,6 +2580,7 @@ ui.categoryForm.addEventListener('submit', async (event) => {
   ui.addCategoryBtn.classList.remove('active');
   
   incrementUnsavedCount();
+  if (closeHomeManagementView()) return;
   renderAll();
 });
 
@@ -2671,10 +2708,23 @@ ui.saveCategoryEdit.addEventListener('click', async () => {
   ui.editCategoryBtn.classList.remove('active');
   
   incrementUnsavedCount();
+  if (closeHomeManagementView()) return;
   renderAll();
 });
 
 // Cancel category edit
+// Cancel flows for metric/category forms live in the home-management view.
+// Cancel should behave like that view's back button (return to Home) instead
+// of leaving an empty panel behind.
+function closeHomeManagementView() {
+  const activeView = ui.views.find((view) => view.classList.contains('active'));
+  if (activeView?.id !== 'view-home-management') return false;
+  const backButton = activeView.querySelector('.back-button, [data-back-button]');
+  if (backButton) backButton.click();
+  else ui.tabs.find((tab) => tab.dataset.view === 'home')?.click();
+  return true;
+}
+
 ui.cancelCategoryEdit.addEventListener('click', () => {
   isEditingCategory = false;
   selectedCategoryForEdit = null;
@@ -2687,6 +2737,7 @@ ui.cancelCategoryEdit.addEventListener('click', () => {
   ui.addCategoryBtn.classList.remove('active');
   ui.editCategoryBtn.classList.remove('active');
   
+  if (closeHomeManagementView()) return;
   renderAll();
 });
 
@@ -2700,6 +2751,7 @@ ui.cancelCategory.addEventListener('click', () => {
   ui.addCategoryBtn.classList.remove('active');
   ui.editCategoryBtn.classList.remove('active');
   
+  if (closeHomeManagementView()) return;
   renderAll();
 });
 
@@ -2800,6 +2852,7 @@ ui.archiveMetricEdit.addEventListener('click', async () => {
   ui.archiveMetricEdit.textContent = newArchiveState ? 'Unarchive' : 'Archive';
   
   incrementUnsavedCount();
+  if (closeHomeManagementView()) return;
   renderAll();
 });
 
@@ -2839,6 +2892,7 @@ ui.deleteMetricEdit.addEventListener('click', async () => {
   ui.editMetricBtn.classList.remove('active');
 
   incrementUnsavedCount();
+  if (closeHomeManagementView()) return;
   renderAll();
 });
 
@@ -2851,18 +2905,53 @@ ui.cancelMetric.addEventListener('click', () => {
   ui.metricSearch.value = '';
   ui.metricForm.style.display = 'none';
   ui.metricForm.reset();
-  ui.strengthMeasureField.classList.add('hidden');
+  hideStrengthFields();
   
   // Clear active button states
   ui.addMetricBtn.classList.remove('active');
   ui.editMetricBtn.classList.remove('active');
   
+  if (closeHomeManagementView()) return;
   renderAll();
 });
 
-ui.metricKind.addEventListener('change', () => {
-  ui.strengthMeasureField.classList.toggle('hidden', ui.metricKind.value !== 'strength_session');
-});
+function syncStrengthFields() {
+  const isStrength = ui.metricKind.value === 'strength_session';
+  ui.metricTypeField.classList.toggle('hidden', isStrength);
+  ui.metricUnitField.classList.toggle('hidden', isStrength);
+  ui.strengthMeasureField.classList.toggle('hidden', !isStrength);
+  ui.strengthLoadRoleField.classList.toggle('hidden', !isStrength);
+  ui.strengthPrimaryField.classList.toggle('hidden', !isStrength);
+  if (!isStrength) {
+    ui.strengthUnitField.classList.add('hidden');
+    return;
+  }
+  const loadRole = resolveLoadRole({ loadRole: ui.strengthLoadRole.value });
+  ui.strengthUnitField.classList.toggle('hidden', loadRole === 'none');
+  const options = headlineOptions({
+    strengthMeasure: ui.strengthMeasure.value,
+    loadRole: ui.strengthLoadRole.value,
+  });
+  const current = ui.strengthPrimary.value;
+  const labels = { reps: 'Reps', load: 'Load', duration: 'Duration' };
+  ui.strengthPrimary.innerHTML = '<option value="">Automatic</option>'
+    + options.map((kind) => `<option value="${kind}">${labels[kind]}</option>`).join('');
+  ui.strengthPrimary.value = options.includes(current) ? current : '';
+}
+
+function hideStrengthFields() {
+  ui.strengthMeasureField.classList.add('hidden');
+  ui.strengthLoadRoleField.classList.add('hidden');
+  ui.strengthUnitField.classList.add('hidden');
+  ui.strengthPrimaryField.classList.add('hidden');
+  // All call sites follow form.reset() (Kind back to Quantitative), so restore generic fields.
+  ui.metricTypeField.classList.remove('hidden');
+  ui.metricUnitField.classList.remove('hidden');
+}
+
+ui.metricKind.addEventListener('change', syncStrengthFields);
+ui.strengthMeasure.addEventListener('change', syncStrengthFields);
+ui.strengthLoadRole.addEventListener('change', syncStrengthFields);
 
 ui.metricForm.addEventListener('submit', async (event) => {
   event.preventDefault();
@@ -2889,10 +2978,14 @@ ui.metricForm.addEventListener('submit', async (event) => {
     name: name.toLowerCase(),
     description: ui.metricDescription.value.trim() || null,
     categoryId: categoryId || null,
-    unitName: ui.metricUnit.value.trim() || null,
+    unitName: ui.metricKind.value === 'strength_session'
+      ? (ui.strengthUnit.value || 'kg')
+      : (ui.metricUnit.value.trim() || null),
     unitType: ui.metricType.value,
     metricKind: ui.metricKind.value,
     strengthMeasure: ui.metricKind.value === 'strength_session' ? ui.strengthMeasure.value : null,
+    loadRole: ui.metricKind.value === 'strength_session' ? (ui.strengthLoadRole.value || null) : null,
+    strengthPrimary: ui.metricKind.value === 'strength_session' ? (ui.strengthPrimary.value || null) : null,
   };
   try {
     if (metricId) {
@@ -2916,7 +3009,7 @@ ui.metricForm.addEventListener('submit', async (event) => {
   isEditingMetric = false;
   selectedMetricForEdit = null;
   ui.metricForm.reset();
-  ui.strengthMeasureField.classList.add('hidden');
+  hideStrengthFields();
   ui.metricForm.style.display = 'none';
   ui.metricEditForm.style.display = 'none';
   metricSearchTerm = '';
@@ -2926,6 +3019,7 @@ ui.metricForm.addEventListener('submit', async (event) => {
   ui.addMetricBtn.classList.remove('active');
   
   incrementUnsavedCount();
+  if (closeHomeManagementView()) return;
   renderAll();
 });
 
@@ -3271,6 +3365,7 @@ async function confirmAndDeleteCategory(categoryId) {
   isEditingCategory = false;
   selectedCategoryForEdit = null;
   categorySearchTerm = '';
+  if (closeHomeManagementView()) return;
   renderAll();
 }
 

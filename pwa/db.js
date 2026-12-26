@@ -1,4 +1,5 @@
 import { validateWorkoutPlan } from './workout-model.js';
+import { HEADLINE_KINDS, LOAD_ROLES } from './strength-metric.js';
 import {
   NUTRIENTS,
   normalizeNutritionDay,
@@ -469,7 +470,11 @@ export async function createMetric(payload) {
     unitType: payload.unitType || 'float',
     metricKind: payload.metricKind || 'quantitative',
     ...(payload.metricKind === 'strength_session'
-      ? { strengthMeasure: payload.strengthMeasure === 'duration' ? 'duration' : 'reps' }
+      ? {
+          strengthMeasure: payload.strengthMeasure === 'duration' ? 'duration' : 'reps',
+          ...(LOAD_ROLES.includes(payload.loadRole) ? { loadRole: payload.loadRole } : {}),
+          ...(HEADLINE_KINDS.includes(payload.strengthPrimary) ? { strengthPrimary: payload.strengthPrimary } : {}),
+        }
       : {}),
     ...(aliases.length ? { aliases } : {}),
     rangeStart: payload.rangeStart ?? null,
@@ -492,7 +497,14 @@ export async function updateMetric(metricId, changes) {
   if (RESERVED_NUTRITION_METRIC_NAMES.has(name)) {
     throw new Error(`"${name}" is reserved for a nutrition metric. Choose a different metric name.`);
   }
-  return updateRecord(STORE_NAMES.metrics, metricId, changes);
+  const sanitized = { ...changes };
+  if (sanitized.loadRole !== undefined) {
+    sanitized.loadRole = LOAD_ROLES.includes(sanitized.loadRole) ? sanitized.loadRole : null;
+  }
+  if (sanitized.strengthPrimary !== undefined) {
+    sanitized.strengthPrimary = HEADLINE_KINDS.includes(sanitized.strengthPrimary) ? sanitized.strengthPrimary : null;
+  }
+  return updateRecord(STORE_NAMES.metrics, metricId, sanitized);
 }
 
 export async function archiveMetric(metricId) {
