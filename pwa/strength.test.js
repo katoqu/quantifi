@@ -4,7 +4,9 @@ import test from 'node:test';
 import {
   buildStrengthProgressRecommendation,
   computeDurationValue,
+  computeRepsValue,
   computeStrengthValue,
+  computeWeightedSeconds,
   formatStrengthSession,
   getLastStrengthSet,
 } from './strength.js';
@@ -112,4 +114,28 @@ test('recommends extra repetitions after four unchanged sessions', () => {
 test('does not recommend progression for an empty session list', () => {
   assert.equal(buildStrengthProgressRecommendation([]), null);
   assert.equal(buildStrengthProgressRecommendation(null), null);
+});
+
+test('computes reps aggregates from sets', () => {
+  const entry = { sets: [{ reps: 10 }, { reps: 8 }, { reps: 6 }] };
+  assert.equal(computeRepsValue(entry, 'Max Reps'), 10);
+  assert.equal(computeRepsValue(entry, 'Total Reps'), 24);
+  assert.equal(computeRepsValue(entry, 'Average Reps'), 8);
+});
+
+test('reps aggregates fall back to the legacy entry value without sets', () => {
+  assert.equal(computeRepsValue({ value: 12 }, 'Max Reps'), 12);
+  assert.equal(computeRepsValue({ sets: [] }, 'Total Reps'), 0);
+});
+
+test('computes weighted seconds for loaded holds', () => {
+  const entry = {
+    sets: [
+      { durationSeconds: 45, loadValue: 10 },
+      { durationSeconds: 60, loadValue: 20 },
+    ],
+  };
+  assert.equal(computeWeightedSeconds(entry), 10 * 45 + 20 * 60);
+  assert.equal(computeWeightedSeconds({ sets: [{ durationSeconds: 30 }] }), 0);
+  assert.equal(computeWeightedSeconds({ sets: [] }), 0);
 });

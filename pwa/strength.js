@@ -38,6 +38,24 @@ export function computeDurationValue(entry, aggType = 'Max Duration') {
     : Math.max(...durations);
 }
 
+export function computeRepsValue(entry, aggType = 'Max Reps') {
+  const reps = (entry.sets || [])
+    .map((set) => Number(set.reps))
+    .filter(Number.isFinite);
+  if (reps.length === 0) return Number(entry.value ?? 0);
+  if (aggType === 'Total Reps') return reps.reduce((sum, value) => sum + value, 0);
+  if (aggType === 'Average Reps') return reps.reduce((sum, value) => sum + value, 0) / reps.length;
+  return Math.max(...reps);
+}
+
+export function computeWeightedSeconds(entry) {
+  return (entry.sets || []).reduce((sum, set) => {
+    const load = Number(set.loadValue ?? set.loadKg ?? set.load_kg ?? 0);
+    const duration = Number(set.durationSeconds);
+    return Number.isFinite(duration) ? sum + load * duration : sum;
+  }, 0);
+}
+
 export function formatStrengthSession(entry, loadUnit = 'kg', strengthMeasure = 'reps') {
   if (!entry) return '—';
   const sets = entry.sets || [];

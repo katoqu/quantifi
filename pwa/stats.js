@@ -1,4 +1,4 @@
-import { computeDurationValue, computeStrengthValue } from './strength.js';
+import { computeStrengthAggregate } from './strength-metric.js';
 
 export function getStartDateForPeriod(period, maxDate) {
   const end = maxDate ? new Date(maxDate) : new Date();
@@ -35,9 +35,7 @@ export function resampleAndProcessData(entries, metric, period, strengthAgg) {
     const key = day.toISOString();
     const rawValue = entry.value;
     const value = metric.metricKind === 'strength_session'
-      ? (metric.strengthMeasure === 'duration'
-        ? computeDurationValue(entry, strengthAgg)
-        : computeStrengthValue(entry, strengthAgg))
+      ? computeStrengthAggregate(metric, entry, strengthAgg)
       : rawValue === null || rawValue === undefined || (typeof rawValue === 'string' && !rawValue.trim())
         ? Number.NaN
         : Number(rawValue);

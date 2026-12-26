@@ -51,7 +51,7 @@ import {
 } from './metric-filters.js';
 import { generateComparisonSvgChart, generateNutritionSvgChart, generateSvgChart, renderSparkline } from './chart.js';
 import { mountStrengthSetEditor, normalizeStrengthSet } from './strength-set-editor.js';
-import { computeHeadline, headlineOptions, headlineSeriesValue, resolveLoadRole } from './strength-metric.js';
+import { computeHeadline, headlineOptions, headlineSeriesValue, preferredAggregate, resolveLoadRole, strengthAggregateOptions } from './strength-metric.js';
 import { renderMetricPicker, setMetricPickerOpen } from './metric-picker.js';
 import {
   archiveWorkoutPlan,
@@ -1716,15 +1716,17 @@ async function renderStats() {
 
     const isStrength = selectedMetric.metricKind === 'strength_session';
     ui.statsStrengthControl.classList.toggle('hidden', !isStrength);
-    const strengthMeasure = selectedMetric.strengthMeasure || 'reps';
-    const strengthAggregates = (metric) => metric.strengthMeasure === 'duration'
-      ? ['Max Duration', 'Total Duration']
-      : ['Total Volume', 'Max Load', 'Average Load', 'Max e1RM'];
-    ui.statsStrengthSelect.innerHTML = strengthAggregates(selectedMetric)
+    const entriesFor = (metric) => entries.filter((entry) => entry.metricId === metric.id);
+    const latestEntryFor = (metric) => entriesFor(metric)
+      .sort((a, b) => new Date(b.recordedAt) - new Date(a.recordedAt))[0] || null;
+    const strengthAggregates = (metric) => strengthAggregateOptions(metric, entriesFor(metric));
+    const aggregateOptions = strengthAggregates(selectedMetric);
+    ui.statsStrengthSelect.innerHTML = aggregateOptions
       .map((aggregate) => `<option value="${aggregate}">${aggregate}</option>`)
       .join('');
-    if (!Array.from(ui.statsStrengthSelect.options).some((option) => option.value === activeVizSettings.strengthAgg)) {
-      activeVizSettings.strengthAgg = strengthMeasure === 'duration' ? 'Max Duration' : 'Max Load';
+    if (!aggregateOptions.includes(activeVizSettings.strengthAgg)) {
+      const preferred = preferredAggregate(selectedMetric, latestEntryFor(selectedMetric));
+      activeVizSettings.strengthAgg = aggregateOptions.includes(preferred) ? preferred : aggregateOptions[0];
     }
     const isComparisonStrength = comparisonMetric?.metricKind === 'strength_session';
     ui.statsComparisonStrengthControl.classList.toggle('hidden', !isComparisonStrength);
@@ -1734,7 +1736,8 @@ async function renderStats() {
         .map((aggregate) => `<option value="${aggregate}">${aggregate}</option>`)
         .join('');
       if (!comparisonAggregates.includes(statsComparisonStrengthAgg)) {
-        statsComparisonStrengthAgg = comparisonMetric.strengthMeasure === 'duration' ? 'Max Duration' : 'Max Load';
+        const preferred = preferredAggregate(comparisonMetric, latestEntryFor(comparisonMetric));
+        statsComparisonStrengthAgg = comparisonAggregates.includes(preferred) ? preferred : comparisonAggregates[0];
       }
       ui.statsComparisonStrengthSelect.value = statsComparisonStrengthAgg;
     }
@@ -1762,9 +1765,13 @@ async function renderStats() {
       activeVizSettings.period,
       activeVizSettings.strengthAgg
     );
-    const primaryChartMetric = selectedMetric.strengthMeasure === 'duration'
-      ? { ...selectedMetric, unitName: 'sec' }
-      : selectedMetric;
+    const chartMetricFor = (metric, aggregate) => {
+      if (['Max Reps', 'Total Reps', 'Average Reps'].includes(aggregate)) return { ...metric, unitName: 'reps' };
+      if (['Max Duration', 'Total Duration'].includes(aggregate)) return { ...metric, unitName: 'sec' };
+      if (aggregate === 'Weighted Seconds') return { ...metric, unitName: `${metric.unitName || 'kg'}·s` };
+      return metric;
+    };
+    const primaryChartMetric = chartMetricFor(selectedMetric, activeVizSettings.strengthAgg);
     if (comparisonMetric) {
       const comparisonData = resampleAndProcessData(
         entries,
@@ -1772,9 +1779,7 @@ async function renderStats() {
         activeVizSettings.period,
         statsComparisonStrengthAgg
       );
-      const comparisonChartMetric = comparisonMetric.strengthMeasure === 'duration'
-        ? { ...comparisonMetric, unitName: 'sec' }
-        : comparisonMetric;
+      const comparisonChartMetric = chartMetricFor(comparisonMetric, statsComparisonStrengthAgg);
       ui.statsChartContainer.innerHTML = generateComparisonSvgChart(
         processedData,
         primaryChartMetric,

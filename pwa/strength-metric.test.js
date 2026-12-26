@@ -3,11 +3,14 @@ import test from 'node:test';
 
 import {
   computeHeadline,
+  computeStrengthAggregate,
   headlineOptions,
   headlineSeriesValue,
   isValidHeadline,
+  preferredAggregate,
   resolveHeadlineKind,
   resolveLoadRole,
+  strengthAggregateOptions,
 } from './strength-metric.js';
 
 const repsMetric = (extra = {}) => ({
@@ -159,4 +162,59 @@ test('sparkline series only applies to explicit headlines', () => {
   assert.equal(headlineSeriesValue(repsMetric({ strengthPrimary: 'reps' }), weightedSession), 8);
   assert.equal(headlineSeriesValue(repsMetric({ strengthPrimary: 'load' }), weightedSession), 100);
   assert.equal(headlineSeriesValue(durationMetric({ strengthPrimary: 'duration' }), holdSession), 60);
+});
+
+test('stats aggregates for legacy bodyweight metrics contain no load measures', () => {
+  const options = strengthAggregateOptions(repsMetric(), [bodyweightSession]);
+  assert.deepEqual(options, ['Max Reps', 'Total Reps', 'Average Reps']);
+});
+
+test('stats aggregates for legacy weighted metrics keep the full load list plus reps', () => {
+  const options = strengthAggregateOptions(repsMetric(), [weightedSession]);
+  assert.deepEqual(options, [
+    'Max Reps', 'Total Reps', 'Average Reps',
+    'Total Volume', 'Max Load', 'Average Load', 'Max e1RM',
+  ]);
+});
+
+test('explicit load role none hides load aggregates even with load data', () => {
+  const options = strengthAggregateOptions(repsMetric({ loadRole: 'none' }), [weightedSession]);
+  assert.deepEqual(options, ['Max Reps', 'Total Reps', 'Average Reps']);
+});
+
+test('explicit load role offers load aggregates before any data exists', () => {
+  const options = strengthAggregateOptions(repsMetric({ loadRole: 'required' }), []);
+  assert.ok(options.includes('Max Load'));
+  assert.ok(options.includes('Total Volume'));
+});
+
+test('duration metrics offer duration aggregates and loaded variants only with load', () => {
+  assert.deepEqual(strengthAggregateOptions(durationMetric(), [holdSession]), ['Max Duration', 'Total Duration']);
+  assert.deepEqual(strengthAggregateOptions(durationMetric(), [weightedHoldSession]), [
+    'Max Duration', 'Total Duration', 'Max Load', 'Weighted Seconds',
+  ]);
+  assert.deepEqual(strengthAggregateOptions(durationMetric({ loadRole: 'none' }), [weightedHoldSession]), [
+    'Max Duration', 'Total Duration',
+  ]);
+});
+
+test('computeStrengthAggregate dispatches to the right compute function', () => {
+  assert.equal(computeStrengthAggregate(repsMetric(), weightedSession, 'Max Reps'), 8);
+  assert.equal(computeStrengthAggregate(repsMetric(), weightedSession, 'Total Reps'), 13);
+  assert.equal(computeStrengthAggregate(repsMetric(), weightedSession, 'Max Load'), 100);
+  assert.equal(computeStrengthAggregate(durationMetric(), weightedHoldSession, 'Max Duration'), 60);
+  assert.equal(computeStrengthAggregate(durationMetric(), weightedHoldSession, 'Weighted Seconds'), 1650);
+  assert.equal(computeStrengthAggregate(durationMetric(), weightedHoldSession, 'Max Load'), 20);
+});
+
+test('preferredAggregate follows the headline kind', () => {
+  assert.equal(preferredAggregate(repsMetric({ strengthPrimary: 'reps' }), weightedSession), 'Max Reps');
+  assert.equal(preferredAggregate(repsMetric({ strengthPrimary: 'load' }), weightedSession), 'Max Load');
+  assert.equal(preferredAggregate(durationMetric(), holdSession), 'Max Duration');
+  assert.equal(preferredAggregate(repsMetric(), bodyweightSession), 'Max Reps');
+});
+
+test('automatic load headline ignores non-load stats aggregates', () => {
+  const headline = computeHeadline(repsMetric(), weightedSession, { strengthAgg: 'Max Reps' });
+  assert.equal(headline.primary, '100.0 kg');
 });

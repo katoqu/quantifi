@@ -1,7 +1,16 @@
-import { computeDurationValue, computeStrengthValue } from './strength.js';
+import {
+  computeDurationValue,
+  computeRepsValue,
+  computeStrengthValue,
+  computeWeightedSeconds,
+} from './strength.js';
 
 export const LOAD_ROLES = ['none', 'optional', 'required'];
 export const HEADLINE_KINDS = ['reps', 'load', 'duration'];
+export const REPS_AGGREGATES = ['Max Reps', 'Total Reps', 'Average Reps'];
+export const LOAD_AGGREGATES = ['Total Volume', 'Max Load', 'Average Load', 'Max e1RM'];
+export const DURATION_AGGREGATES = ['Max Duration', 'Total Duration'];
+export const LOADED_DURATION_AGGREGATES = ['Max Load', 'Weighted Seconds'];
 
 const setLoad = (set) => Number(set?.loadValue ?? set?.loadKg ?? set?.load_kg);
 // Legacy auto-detection predicate: a set counts as loaded when any load
@@ -84,7 +93,10 @@ export function computeHeadline(metric, entry, options = {}) {
     const value = computeDurationValue(entry, 'Max Duration');
     if (Number.isFinite(value)) primary = `${Number(value).toFixed(1)} sec`;
   } else {
-    const agg = explicit ? 'Max Load' : (options.strengthAgg || 'Max Load');
+    // Only load-based aggregates make sense for an automatic load headline;
+    // e.g. a stats selection of 'Max Reps' must not leak into this card.
+    const requested = LOAD_AGGREGATES.includes(options.strengthAgg) ? options.strengthAgg : 'Max Load';
+    const agg = explicit ? 'Max Load' : requested;
     const value = computeStrengthValue(entry, agg);
     if (Number.isFinite(value)) primary = `${Number(value).toFixed(1)}${loadSuffix}`;
   }
@@ -119,4 +131,33 @@ export function headlineSeriesValue(metric, entry) {
   if (kind === 'reps') return maxReps(entry);
   if (kind === 'duration') return computeDurationValue(entry, 'Max Duration');
   return computeStrengthValue(entry, 'Max Load');
+}
+
+/**
+ * Aggregates offered in the stats view, derived from the metric's measure,
+ * load role and actual data. Load aggregates are offered when the metric
+ * explicitly allows load, or when legacy data contains load — so bodyweight
+ * metrics without any load data no longer see a dropdown full of zeros.
+ */
+export function strengthAggregateOptions(metric, entries = []) {
+  const dataHasLoad = entries.some((entry) => (entry?.sets || []).some(hasLoadField));
+  const offerLoad = metric?.loadRole !== 'none' && (metric?.loadRole != null || dataHasLoad);
+  if (metric?.strengthMeasure === 'duration') {
+    return [...DURATION_AGGREGATES, ...(offerLoad ? LOADED_DURATION_AGGREGATES : [])];
+  }
+  return [...REPS_AGGREGATES, ...(offerLoad ? LOAD_AGGREGATES : [])];
+}
+
+/** Dispatch a stats aggregate to the right compute function. */
+export function computeStrengthAggregate(metric, entry, aggType) {
+  if (REPS_AGGREGATES.includes(aggType)) return computeRepsValue(entry, aggType);
+  if (aggType === 'Weighted Seconds') return computeWeightedSeconds(entry);
+  if (DURATION_AGGREGATES.includes(aggType)) return computeDurationValue(entry, aggType);
+  return computeStrengthValue(entry, aggType);
+}
+
+/** Default stats aggregate: follows the metric's headline kind. */
+export function preferredAggregate(metric, latestEntry) {
+  const kind = resolveHeadlineKind(metric, latestEntry);
+  return { reps: 'Max Reps', load: 'Max Load', duration: 'Max Duration' }[kind];
 }
