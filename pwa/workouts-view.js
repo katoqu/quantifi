@@ -334,15 +334,16 @@ export function mountWorkoutsView(root, {
         <article class="panel">
           <div class="workout-card-primary-actions">
             <button type="button" class="primary" data-plan-action="start" data-plan-id="${escapeHtml(plan.id)}" ${canStart ? '' : 'disabled'}>Start <strong>${escapeHtml(plan.name)}</strong></button>
+            <button type="button" class="secondary compact-icon-button" data-plan-action="edit" data-plan-id="${escapeHtml(plan.id)}" aria-label="Edit ${escapeHtml(plan.name)}" title="Edit workout">✎</button>
+            <button type="button" class="secondary compact-icon-button" data-plan-action="archive" data-plan-id="${escapeHtml(plan.id)}" aria-label="Archive ${escapeHtml(plan.name)}" title="Archive workout">×</button>
             <div class="workout-card-menu">
               <button type="button" class="secondary workout-card-menu-toggle" data-workout-menu-toggle data-plan-id="${escapeHtml(plan.id)}" aria-expanded="false" aria-label="Actions for ${escapeHtml(plan.name)}">☰</button>
               <div class="workout-card-menu-list hidden" data-workout-menu data-plan-id="${escapeHtml(plan.id)}">
-                <button type="button" data-workout-menu-action="edit">Edit</button>
+                <button type="button" data-workout-menu-action="copy-json">Copy JSON</button>
                 <button type="button" data-workout-menu-action="review">Review</button>
                 <button type="button" data-workout-menu-action="history">History</button>
                 <button type="button" data-workout-menu-action="move-up" ${planIndex === 0 ? 'disabled' : ''}>Move up</button>
                 <button type="button" data-workout-menu-action="move-down" ${planIndex === activePlans.length - 1 ? 'disabled' : ''}>Move down</button>
-                <button type="button" data-workout-menu-action="archive">Archive</button>
               </div>
             </div>
           </div>
@@ -1192,6 +1193,45 @@ export function mountWorkoutsView(root, {
       render();
     } else if (action === 'edit') {
       beginEditPlan(plan);
+    } else if (action === 'copy-json') {
+      const humanReadablePlan = {
+        name: plan.name,
+        exercises: plan.exercises.map((exercise) => {
+          const metric = metricFor(exercise.metricId);
+          const strengthMeasure = exercise.strengthMeasure || metric?.strengthMeasure || 'reps';
+          return {
+            exercise: metric?.name || 'Unknown exercise',
+            sets: exercise.targetSets,
+            ...(strengthMeasure === 'duration'
+              ? { duration_seconds: exercise.targetDurationSeconds ?? exercise.targetReps }
+              : { reps: exercise.targetReps }),
+            ...(exercise.targetTempo ? { tempo: exercise.targetTempo } : {}),
+            ...(metric?.unitName ? { unit: metric.unitName } : {}),
+          };
+        }),
+        ...(plan.outcomeMetrics?.length ? {
+          outcome_metrics: plan.outcomeMetrics.map((outcome) => {
+            const metric = metricFor(outcome.metricId);
+            return {
+              metric: metric?.name || 'Unknown metric',
+              goal: outcome.direction === 'increase' ? 'increase' : 'decrease',
+              ...(metric?.unitName ? { unit: metric.unitName } : {}),
+            };
+          }),
+        } : {}),
+      };
+      const json = JSON.stringify(humanReadablePlan, null, 2);
+      try {
+        if (!navigator.clipboard) throw new Error('Clipboard API unavailable');
+        await navigator.clipboard.writeText(json);
+      } catch {
+        const textarea = document.createElement('textarea');
+        textarea.value = json;
+        document.body.append(textarea);
+        textarea.select();
+        document.execCommand('copy');
+        textarea.remove();
+      }
     } else if (action === 'move-up' || action === 'move-down') {
       const activePlans = plans.filter((item) => !item.isArchived);
       const currentIndex = activePlans.findIndex((item) => item.id === plan.id);
