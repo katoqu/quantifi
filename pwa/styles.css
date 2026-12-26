@@ -233,12 +233,9 @@ button:hover { filter: brightness(0.98); }
 
 .compact-icon-button {
   flex: 0 0 auto;
-  min-width: 36px;
-  min-height: 36px;
-  padding: 6px 9px;
-  border-radius: 10px;
-  font-size: 1.1rem;
-  line-height: 1;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
 }
 
 .recipe-section-edit {
@@ -726,13 +723,6 @@ button:hover { filter: brightness(0.98); }
   position: relative;
 }
 
-.workout-card-menu-toggle {
-  width: 44px;
-  min-height: 44px;
-  padding: 0;
-  font-size: 1.1rem;
-}
-
 .workout-card-menu-list {
   position: absolute;
   right: 0;
@@ -1034,6 +1024,13 @@ textarea {
   color: var(--muted);
   font-size: 1.4rem;
   line-height: 1;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.search-dropdown-clear svg {
+  display: block;
 }
 
 .search-dropdown-expand {
@@ -1661,7 +1658,8 @@ input[type="checkbox"] {
   margin-top: -4px;
 }
 
-.card-pill {
+.card-pill,
+button.compact-icon-button {
   background: var(--bg);
   border: 1px solid var(--border);
   color: var(--text);
@@ -1678,19 +1676,22 @@ input[type="checkbox"] {
   border-style: solid;
 }
 
-.card-pill:hover {
+.card-pill:hover,
+button.compact-icon-button:hover {
   background: var(--border);
   transform: scale(1.02);
 }
 
-.card-pill svg {
+.card-pill svg,
+button.compact-icon-button svg {
   display: block;
   width: 16px;
   height: 16px;
 }
 
 @media (max-width: 700px) {
-  .card-pill {
+  .card-pill,
+  button.compact-icon-button {
     min-width: 44px;
     min-height: 44px;
     padding: 8px;
@@ -2185,6 +2186,14 @@ html[data-theme="dark"] button.secondary {
   background: #111827;
   color: #93c5fd;
   border-color: #374151;
+}
+
+/* Card icon buttons follow the neutral pill style in dark theme too,
+   overriding button.secondary (same specificity, later in file). */
+html[data-theme="dark"] button.compact-icon-button {
+  background: var(--bg);
+  color: var(--text);
+  border-color: var(--border);
 }
 
 html[data-theme="dark"] .notes-content code {

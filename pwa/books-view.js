@@ -1,6 +1,7 @@
 import { renderBackButton, renderButton } from './ui-buttons.js';
 import { parseBooksJson } from './books-import.js';
 import { escapeHtml, safeLink } from './dom-utils.js';
+import { icon } from './icons.js';
 import { filterBooks, findBookDuplicate, planBookImport, sortBooks } from './books-model.js';
 
 export function mountBooksView(root, { listBooks, saveBook, deleteBook }) {
@@ -28,8 +29,8 @@ export function mountBooksView(root, { listBooks, saveBook, deleteBook }) {
       <article class="panel recipe-card book-card">
         <div class="recipe-card-actions book-card-actions">
           <h3 class="book-card-title">${escapeHtml(book.title)}</h3>
-          <button type="button" class="secondary compact-icon-button" data-edit-book="${escapeHtml(book.id)}" aria-label="Edit ${escapeHtml(book.title)}" title="Edit book">✎</button>
-          <button type="button" class="secondary compact-icon-button" data-delete-book="${escapeHtml(book.id)}" aria-label="Delete ${escapeHtml(book.title)}" title="Delete book">×</button>
+          <button type="button" class="secondary compact-icon-button" data-edit-book="${escapeHtml(book.id)}" aria-label="Edit ${escapeHtml(book.title)}" title="Edit book">${icon('pencil', 16)}</button>
+          <button type="button" class="secondary compact-icon-button" data-delete-book="${escapeHtml(book.id)}" aria-label="Delete ${escapeHtml(book.title)}" title="Delete book">${icon('trash', 16)}</button>
         </div>
         <p class="muted-text">${escapeHtml(book.author)} · ${statusLabel(book.status)}${book.rating ? ` · ${'★'.repeat(book.rating)}${'☆'.repeat(5 - book.rating)}` : ' · Unrated'}</p>
         ${book.genres?.length ? `<p>${book.genres.map((genre) => `<span class="recipe-tag">${escapeHtml(genre)}</span>`).join('')}</p>` : ''}

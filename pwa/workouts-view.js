@@ -3,6 +3,7 @@ import { mountStrengthSetEditor, resolveStrengthSetPrefill } from './strength-se
 import { summarizeWorkoutBlock, validateWorkoutPlan } from './workout-model.js';
 import { findWorkoutMetricMatches, parseWorkoutImportJson } from './workout-import.js';
 import { renderBackButton, renderButton, renderIconButton } from './ui-buttons.js';
+import { icon } from './icons.js';
 import { resolveLoadRole } from './strength-metric.js';
 
 const CREATE_IMPORTED_METRIC = '__create_new__';
@@ -143,7 +144,7 @@ export function mountWorkoutsView(root, {
           <label for="${pickerId}-search">${escapeHtml(label)}</label>
           <div class="search-dropdown-control">
             <input type="search" id="${pickerId}-search" class="search-field" placeholder="Type a metric name..." autocomplete="off" aria-controls="${pickerId}-suggestions" aria-expanded="false" />
-            <button class="search-dropdown-clear hidden" type="button" aria-label="Clear metric search">×</button>
+            <button class="search-dropdown-clear hidden" type="button" aria-label="Clear metric search">${icon('x', 16)}</button>
             <button class="search-dropdown-expand" type="button" aria-label="Show matching metrics" aria-expanded="false">
               <span aria-hidden="true">⌄</span>
             </button>
@@ -335,10 +336,10 @@ export function mountWorkoutsView(root, {
         <article class="panel">
           <div class="workout-card-primary-actions">
             <button type="button" class="primary" data-plan-action="start" data-plan-id="${escapeHtml(plan.id)}" ${canStart ? '' : 'disabled'}>Start <strong>${escapeHtml(plan.name)}</strong></button>
-            <button type="button" class="secondary compact-icon-button" data-plan-action="edit" data-plan-id="${escapeHtml(plan.id)}" aria-label="Edit ${escapeHtml(plan.name)}" title="Edit workout">✎</button>
-            <button type="button" class="secondary compact-icon-button" data-plan-action="archive" data-plan-id="${escapeHtml(plan.id)}" aria-label="Archive ${escapeHtml(plan.name)}" title="Archive workout">×</button>
+            <button type="button" class="secondary compact-icon-button" data-plan-action="edit" data-plan-id="${escapeHtml(plan.id)}" aria-label="Edit ${escapeHtml(plan.name)}" title="Edit workout">${icon('pencil', 16)}</button>
+            <button type="button" class="secondary compact-icon-button" data-plan-action="archive" data-plan-id="${escapeHtml(plan.id)}" aria-label="Archive ${escapeHtml(plan.name)}" title="Archive workout">${icon('archive', 16)}</button>
             <div class="workout-card-menu">
-              <button type="button" class="secondary workout-card-menu-toggle" data-workout-menu-toggle data-plan-id="${escapeHtml(plan.id)}" aria-expanded="false" aria-label="Actions for ${escapeHtml(plan.name)}">☰</button>
+              <button type="button" class="card-pill" data-workout-menu-toggle data-plan-id="${escapeHtml(plan.id)}" aria-expanded="false" aria-label="Actions for ${escapeHtml(plan.name)}">${icon('dots', 16)}</button>
               <div class="workout-card-menu-list hidden" data-workout-menu data-plan-id="${escapeHtml(plan.id)}">
                 <button type="button" data-workout-menu-action="copy-json">Copy JSON</button>
                 <button type="button" data-workout-menu-action="review">Review</button>

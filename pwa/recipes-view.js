@@ -12,6 +12,7 @@ import {
 } from './recipe-scale.js';
 import { matchesRecipeSearch } from './recipe-search.js';
 import { renderBackButton, renderButton } from './ui-buttons.js';
+import { icon } from './icons.js';
 import { mountRecipesSettingsView } from './recipes-settings-view.js';
 
 const escapeHtml = (value) => String(value ?? '').replace(/[&<>"']/g, (character) => ({
@@ -34,7 +35,7 @@ function renderRecipeSectionHeading(title, part, label) {
     return `
       <div class="recipe-section-heading">
         <h2>${escapeHtml(title)}</h2>
-        <button type="button" class="recipe-section-edit compact-icon-button" data-edit-recipe-part="${escapeHtml(part)}" aria-label="${escapeHtml(label)}" title="${escapeHtml(label)}">✎</button>
+        <button type="button" class="recipe-section-edit compact-icon-button" data-edit-recipe-part="${escapeHtml(part)}" aria-label="${escapeHtml(label)}" title="${escapeHtml(label)}">${icon('pencil', 16)}</button>
       </div>
     `;
   }
@@ -145,9 +146,9 @@ export function mountRecipesView(root, { listRecipes, saveRecipe, deleteRecipe }
           <button type="button" class="primary recipe-cook-button" data-open-recipe="${escapeHtml(recipe.id)}">
             Cook <strong>${escapeHtml(recipe.name)}</strong>
           </button>
-          <button type="button" class="secondary recipe-copy-button compact-icon-button" data-copy-recipe="${escapeHtml(recipe.id)}" aria-label="Copy ${escapeHtml(recipe.name)} JSON" title="Copy recipe JSON">⧉</button>
-          <button type="button" class="secondary compact-icon-button" data-edit-recipe="${escapeHtml(recipe.id)}" aria-label="Edit ${escapeHtml(recipe.name)}" title="Edit recipe">✎</button>
-          <button type="button" class="secondary compact-icon-button" data-delete-recipe="${escapeHtml(recipe.id)}" aria-label="Delete ${escapeHtml(recipe.name)}" title="Delete recipe">×</button>
+          <button type="button" class="secondary recipe-copy-button compact-icon-button" data-copy-recipe="${escapeHtml(recipe.id)}" aria-label="Copy ${escapeHtml(recipe.name)} JSON" title="Copy recipe JSON">${icon('copy', 16)}</button>
+          <button type="button" class="secondary compact-icon-button" data-edit-recipe="${escapeHtml(recipe.id)}" aria-label="Edit ${escapeHtml(recipe.name)}" title="Edit recipe">${icon('pencil', 16)}</button>
+          <button type="button" class="secondary compact-icon-button" data-delete-recipe="${escapeHtml(recipe.id)}" aria-label="Delete ${escapeHtml(recipe.name)}" title="Delete recipe">${icon('trash', 16)}</button>
         </div>
         <p class="muted-text recipe-yield">${escapeHtml(yieldLabel(recipe))}</p>
         ${recipe.tags?.length ? `<p>${recipe.tags.map((tag) => `<span class="recipe-tag">${escapeHtml(tag)}</span>`).join('')}</p>` : ''}
@@ -360,10 +361,10 @@ export function mountRecipesView(root, { listRecipes, saveRecipe, deleteRecipe }
             document.execCommand('copy');
             textarea.remove();
           }
-          copyButton.textContent = '✓';
+          copyButton.innerHTML = icon('check', 16);
           copyButton.title = 'Copied';
           setTimeout(() => {
-            copyButton.textContent = '⧉';
+            copyButton.innerHTML = icon('copy', 16);
             copyButton.title = 'Copy recipe JSON';
           }, 1200);
         }
