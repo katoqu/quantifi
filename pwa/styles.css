@@ -1657,7 +1657,8 @@ input[type="checkbox"] {
 .card-pills {
   display: flex;
   gap: 6px;
-  margin-top: 6px;
+  /* Net 8px below the sparkline: card flex gap is 12px, this pulls pills up. */
+  margin-top: -4px;
 }
 
 .card-pill {
@@ -1665,20 +1666,35 @@ input[type="checkbox"] {
   border: 1px solid var(--border);
   color: var(--text);
   border-radius: 8px;
-  padding: 6px 10px;
+  padding: 3px 7px;
   cursor: pointer;
   display: inline-flex;
   align-items: center;
   justify-content: center;
   font-size: 0.95rem;
   transition: background 0.15s, transform 0.1s;
-  min-height: 44px;
+  min-width: 32px;
+  min-height: 32px;
   border-style: solid;
 }
 
 .card-pill:hover {
   background: var(--border);
   transform: scale(1.02);
+}
+
+.card-pill svg {
+  display: block;
+  width: 16px;
+  height: 16px;
+}
+
+@media (max-width: 700px) {
+  .card-pill {
+    min-width: 44px;
+    min-height: 44px;
+    padding: 8px;
+  }
 }
 
 .list {

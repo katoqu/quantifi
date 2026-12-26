@@ -51,6 +51,7 @@ import {
 } from './metric-filters.js';
 import { generateComparisonSvgChart, generateNutritionSvgChart, generateSvgChart, renderSparkline } from './chart.js';
 import { mountStrengthSetEditor, normalizeStrengthSet } from './strength-set-editor.js';
+import { icon } from './icons.js';
 import { computeHeadline, headlineOptions, headlineSeriesValue, preferredAggregate, resolveLoadRole, strengthAggregateOptions } from './strength-metric.js';
 import { renderMetricPicker, setMetricPickerOpen } from './metric-picker.js';
 import {
@@ -1269,11 +1270,11 @@ async function renderHome() {
           ${sparkSvg}
         </div>
         <div class="card-pills">
-          ${metric.isArchived ? '' : `<button class="card-pill" data-action="${metric.nutritionId ? 'nutrition' : 'add'}" data-id="${metric.id}" title="${metric.nutritionId ? 'Add daily nutrition' : 'Add Entry'}">➕</button>`}
-          <button class="card-pill" data-action="${metric.metricKind === 'strength_session' ? 'last-session' : 'metric-info'}" data-id="${metric.id}" title="${metric.metricKind === 'strength_session' ? 'Last session and metric info' : 'Metric info'}">💡</button>
-          <button class="card-pill" data-action="stats" data-id="${metric.id}" title="View Stats">📊</button>
-          ${metric.nutritionId ? '' : `<button class="card-pill" data-action="settings" data-id="${metric.id}" title="Edit Metric">⚙️</button>
-          <button class="card-pill" data-action="edit-entries" data-id="${metric.id}" title="Edit Entries">📋</button>`}
+          ${metric.isArchived ? '' : `<button class="card-pill" data-action="${metric.nutritionId ? 'nutrition' : 'add'}" data-id="${metric.id}" title="${metric.nutritionId ? 'Add daily nutrition' : 'Add Entry'}" aria-label="${metric.nutritionId ? 'Add daily nutrition' : 'Add Entry'}">${icon('plus')}</button>`}
+          <button class="card-pill" data-action="${metric.metricKind === 'strength_session' ? 'last-session' : 'metric-info'}" data-id="${metric.id}" title="${metric.metricKind === 'strength_session' ? 'Last session and metric info' : 'Metric info'}" aria-label="${metric.metricKind === 'strength_session' ? 'Last session and metric info' : 'Metric info'}">${icon('info')}</button>
+          <button class="card-pill" data-action="stats" data-id="${metric.id}" title="View Stats" aria-label="View Stats">${icon('chart')}</button>
+          ${metric.nutritionId ? '' : `<button class="card-pill" data-action="settings" data-id="${metric.id}" title="Edit Metric" aria-label="Edit Metric">${icon('pencil')}</button>
+          <button class="card-pill" data-action="edit-entries" data-id="${metric.id}" title="Edit Entries" aria-label="Edit Entries">${icon('table')}</button>`}
         </div>
       </div>
     `;
