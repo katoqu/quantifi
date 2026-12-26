@@ -222,7 +222,7 @@ export function mountRecipesView(root, { listRecipes, saveRecipe, deleteRecipe }
     root.innerHTML = `
       ${renderBackButton('data-back-to-recipes')}
       <div class="panel workflow-card">
-        ${renderRecipeSectionHeading(editingPart === 'title-yield' ? 'Edit title and yield' : recipe.name, 'title-yield', 'Edit title and yield')}
+        ${renderRecipeSectionHeading(editingPart === 'title-yield' ? 'Edit details' : recipe.name, 'title-yield', 'Edit details')}
         ${editingPart === 'title-yield' ? renderTitleYieldEditorFull(recipe) : `
           ${recipe.description ? `<p>${escapeHtml(recipe.description)}</p>` : ''}
           <div class="recipe-yield-controls">
@@ -246,14 +246,6 @@ export function mountRecipesView(root, { listRecipes, saveRecipe, deleteRecipe }
           ${editingPart === 'steps' ? renderStepsEditor(recipe) : `${stepRows || '<p class="muted-text">No steps.</p>'}`}
         </section>
       </div>
-      ${editingPart ? `
-        <div class="recipe-part-editor">
-          <div class="recipe-actions">
-            ${renderButton({ label: 'Save', variant: 'primary', attributes: { 'data-save-recipe-part': editingPart } })}
-            ${renderButton({ label: 'Cancel', variant: 'secondary', attributes: { 'data-cancel-recipe-part': true } })}
-          </div>
-        </div>
-      ` : ''}
     `;
 
     root.querySelector('[data-back-to-recipes]').addEventListener('click', async () => {
@@ -601,23 +593,6 @@ export function mountRecipesView(root, { listRecipes, saveRecipe, deleteRecipe }
     `;
   }
 
-  function renderTitleYieldEditor(recipe) {
-    return `
-      <div class="recipe-part-editor">
-        <label>Name
-          <input data-edit-recipe-name value="${escapeHtml(recipe.name)}" />
-        </label>
-        <label>Yield / people
-          <input data-edit-recipe-yield type="number" min="0.25" step="0.25" value="${escapeHtml(recipe.yield?.amount ?? '')}" />
-        </label>
-        <div class="recipe-actions">
-          <button type="button" class="primary" data-save-recipe-part="title-yield">Save</button>
-          <button type="button" class="secondary" data-cancel-recipe-part>Cancel</button>
-        </div>
-      </div>
-    `;
-  }
-
   function renderTitleYieldEditorFull(recipe) {
     return `
       <div class="recipe-part-editor">
@@ -646,6 +621,10 @@ export function mountRecipesView(root, { listRecipes, saveRecipe, deleteRecipe }
         <label>Tags (comma separated)
           <input data-edit-recipe-tags value="${escapeHtml((recipe.tags || []).join(', '))}" />
         </label>
+        <div class="recipe-actions">
+          <button type="button" class="primary" data-save-recipe-part="title-yield">Save details</button>
+          <button type="button" class="secondary" data-cancel-recipe-part>Cancel</button>
+        </div>
       </div>
     `;
   }
