@@ -2,7 +2,7 @@ export const DUMMY_RECIPES = [
   {
     id: 'dummy-kartoffel-lachs-pfanne',
     schemaVersion: 1,
-    name: 'Kartoffel-Lachs-Pfanne',
+    name: '[Example] Kartoffel-Lachs-Pfanne',
     description: 'Eine einfache Pfanne mit Kartoffeln, Lachs und Gemüse.',
     source: 'Dummy',
     status: 'unknown',
@@ -33,7 +33,7 @@ export const DUMMY_RECIPES = [
   {
     id: 'dummy-linsen-curry',
     schemaVersion: 1,
-    name: 'Rotes Linsen-Curry',
+    name: '[Example] Rotes Linsen-Curry',
     description: 'Ein cremiges Curry mit roten Linsen und Kokosmilch.',
     source: 'Dummy',
     status: 'unknown',
@@ -64,7 +64,7 @@ export const DUMMY_RECIPES = [
   {
     id: 'dummy-hafer-apfel',
     schemaVersion: 1,
-    name: 'Haferflocken-Apfel-Auflauf',
+    name: '[Example] Haferflocken-Apfel-Auflauf',
     description: 'Ein einfacher Ofenauflauf als Frühstück oder Snack.',
     source: 'Dummy',
     status: 'unknown',

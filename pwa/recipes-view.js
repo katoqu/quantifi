@@ -30,10 +30,17 @@ function yieldLabel(recipe) {
 }
 
 function renderRecipeSectionHeading(title, part, label) {
+  if (part && label) {
+    return `
+      <div class="recipe-section-heading">
+        <h2>${escapeHtml(title)}</h2>
+        <button type="button" class="recipe-section-edit compact-icon-button" data-edit-recipe-part="${escapeHtml(part)}" aria-label="${escapeHtml(label)}" title="${escapeHtml(label)}">✎</button>
+      </div>
+    `;
+  }
   return `
     <div class="recipe-section-heading">
       <h2>${escapeHtml(title)}</h2>
-      <button type="button" class="recipe-section-edit compact-icon-button" data-edit-recipe-part="${escapeHtml(part)}" aria-label="${escapeHtml(label)}" title="${escapeHtml(label)}">✎</button>
     </div>
   `;
 }
@@ -116,12 +123,7 @@ export function mountRecipesView(root, { listRecipes, saveRecipe, deleteRecipe }
   let showExact = false;
   let editingPart = null;
   let duplicateRecipe = null;
-  let deleteView = null;
-
-  root.addEventListener('recipe-settings-close', () => {
-    mode = 'library';
-    renderLibrary();
-  });
+  let editingId = null;
 
   const progressKey = (recipeId) => `quantifi-recipe-progress-${recipeId}`;
   const loadProgress = (recipeId) => {
@@ -144,6 +146,8 @@ export function mountRecipesView(root, { listRecipes, saveRecipe, deleteRecipe }
             Cook <strong>${escapeHtml(recipe.name)}</strong>
           </button>
           <button type="button" class="secondary recipe-copy-button compact-icon-button" data-copy-recipe="${escapeHtml(recipe.id)}" aria-label="Copy ${escapeHtml(recipe.name)} JSON" title="Copy recipe JSON">⧉</button>
+          <button type="button" class="secondary compact-icon-button" data-edit-recipe="${escapeHtml(recipe.id)}" aria-label="Edit ${escapeHtml(recipe.name)}" title="Edit recipe">✎</button>
+          <button type="button" class="secondary compact-icon-button" data-delete-recipe="${escapeHtml(recipe.id)}" aria-label="Delete ${escapeHtml(recipe.name)}" title="Delete recipe">×</button>
         </div>
         <p class="muted-text recipe-yield">${escapeHtml(yieldLabel(recipe))}</p>
         ${recipe.tags?.length ? `<p>${recipe.tags.map((tag) => `<span class="recipe-tag">${escapeHtml(tag)}</span>`).join('')}</p>` : ''}
@@ -153,6 +157,143 @@ export function mountRecipesView(root, { listRecipes, saveRecipe, deleteRecipe }
     root.querySelector('#recipeList').innerHTML = recipeCards
       || `<p class="muted-text">${query ? 'No matching recipes.' : 'No recipes yet. Import one to get started.'}</p>`;
   };
+
+  function renderRecipeEditor() {
+    let recipe = recipes.find((item) => String(item.id) === String(editingId));
+    if (!recipe) {
+      recipe = {
+        id: '',
+        name: '',
+        description: '',
+        source: '',
+        status: 'unknown',
+        yield: { amount: 1, unit: 'servings' },
+        tags: [],
+        sections: [{ name: '', ingredients: [] }],
+        steps: [],
+      };
+    }
+    if (targetYield == null) targetYield = Number(recipe.yield?.amount) || 1;
+
+    let scaled;
+    try {
+      scaled = scaleRecipe(recipe, targetYield);
+    } catch (error) {
+      root.innerHTML = `${renderBackButton('data-back-to-recipes')}<div class="panel">${escapeHtml(error.message)}</div>`;
+      root.querySelector('[data-back-to-recipes]').addEventListener('click', renderLibrary);
+      return;
+    }
+
+    const ingredientRows = scaled.sections.map((section, sectionIndex) => `
+      ${section.name ? `<h3>${escapeHtml(section.name)}</h3>` : ''}
+      ${(section.ingredients || []).map((ingredient, ingredientIndex) => {
+        const key = `ingredient-${sectionIndex}-${ingredientIndex}`;
+        const hasQuantity = Number.isFinite(Number(ingredient.scaledQuantity));
+        const practical = hasQuantity
+          ? `${formatPracticalQuantity(ingredient.scaledQuantity, ingredient.unit)}${ingredient.unit ? ` ${escapeHtml(ingredient.unit)}` : ''}`
+          : '';
+        const exact = hasQuantity
+          ? `${formatExactQuantity(ingredient.scaledQuantity)}${ingredient.unit ? ` ${escapeHtml(ingredient.unit)}` : ''}`
+          : '';
+        const differs = practical !== exact;
+        const warning = quantityNeedsNonlinearWarning(ingredient.item, ingredient.unit);
+        return `
+          <label class="recipe-check-row">
+            <span>
+              ${hasQuantity ? `<strong>${practical}</strong>${showExact && differs ? ` <span class="muted-text">(exact: ${exact})</span>` : ''} ` : ''}
+              ${escapeHtml(ingredient.item || ingredient.text || '')}
+              ${warning ? '<span class="recipe-warning">May not scale linearly</span>' : ''}
+            </span>
+          </label>
+        `;
+      }).join('')}
+    `).join('');
+    const stepRows = (recipe.steps || []).map((step, index) => {
+      const key = `step-${index}`;
+      return `
+        <label class="recipe-check-row">
+          <span><strong>${index + 1}.</strong> ${escapeHtml(step.text)}
+            ${step.tricks ? `<span class="recipe-tip">Tip: ${escapeHtml(step.tricks)}</span>` : ''}
+          </span>
+        </label>
+      `;
+    }).join('');
+
+    root.innerHTML = `
+      ${renderBackButton('data-back-to-recipes')}
+      <div class="panel workflow-card">
+        ${renderRecipeSectionHeading(editingPart === 'title-yield' ? 'Edit title and yield' : recipe.name, 'title-yield', 'Edit title and yield')}
+        ${editingPart === 'title-yield' ? renderTitleYieldEditorFull(recipe) : `
+          ${recipe.description ? `<p>${escapeHtml(recipe.description)}</p>` : ''}
+          <div class="recipe-yield-controls">
+            <label>Yield / people<input id="recipeTargetYield" type="number" min="0.25" step="0.25" value="${escapeHtml(targetYield)}" /></label>
+            <button type="button" id="recipeResetYield" class="secondary">Reset</button>
+            <label class="recipe-exact-toggle"><input id="recipeShowExact" type="checkbox" ${showExact ? 'checked' : ''} />Show exact values</label>
+          </div>
+          <p class="muted-text">${escapeHtml(yieldLabel(recipe))}</p>
+          ${recipe.tags?.length ? `<p>${recipe.tags.map((tag) => `<span class="recipe-tag">${escapeHtml(tag)}</span>`).join('')}</p>` : ''}
+          ${recipe.source ? `<p class="muted-text">Source: ${escapeHtml(recipe.source)}</p>` : ''}
+          ${recipe.tricks?.length ? `<p class="recipe-tip"><strong>Tricks:</strong> ${recipe.tricks.map(escapeHtml).join(' • ')}</p>` : ''}
+        `}
+      </div>
+      <div class="recipe-cooking-layout">
+        <section class="panel">
+          ${renderRecipeSectionHeading('Ingredients', 'ingredients', 'Edit ingredients')}
+          ${editingPart === 'ingredients' ? renderIngredientsEditor(recipe) : `${ingredientRows || '<p class="muted-text">No ingredients.</p>'}`}
+        </section>
+        <section class="panel">
+          ${renderRecipeSectionHeading('Steps', 'steps', 'Edit steps')}
+          ${editingPart === 'steps' ? renderStepsEditor(recipe) : `${stepRows || '<p class="muted-text">No steps.</p>'}`}
+        </section>
+      </div>
+      ${editingPart ? `
+        <div class="recipe-part-editor">
+          <div class="recipe-actions">
+            ${renderButton({ label: 'Save', variant: 'primary', attributes: { 'data-save-recipe-part': editingPart } })}
+            ${renderButton({ label: 'Cancel', variant: 'secondary', attributes: { 'data-cancel-recipe-part': true } })}
+          </div>
+        </div>
+      ` : ''}
+    `;
+
+    root.querySelector('[data-back-to-recipes]').addEventListener('click', async () => {
+      editingId = null;
+      editingPart = null;
+      mode = 'library';
+      await render();
+    });
+    root.querySelectorAll('[data-edit-recipe-part]').forEach((button) => {
+      button.addEventListener('click', () => {
+        editingPart = button.dataset.editRecipePart;
+        renderRecipeEditor();
+      });
+    });
+    root.querySelector('#recipeTargetYield')?.addEventListener('change', (event) => {
+      const value = Number(event.target.value);
+      if (!Number.isFinite(value) || value <= 0) return;
+      targetYield = value;
+      renderRecipeEditor();
+    });
+    root.querySelector('#recipeResetYield')?.addEventListener('click', () => {
+      targetYield = Number(recipe.yield?.amount) || 1;
+      renderRecipeEditor();
+    });
+    root.querySelector('#recipeShowExact')?.addEventListener('change', (event) => {
+      showExact = event.target.checked;
+      renderRecipeEditor();
+    });
+    root.querySelector('[data-cancel-recipe-part]')?.addEventListener('click', () => {
+      editingPart = null;
+      renderRecipeEditor();
+    });
+    root.querySelectorAll('[data-save-recipe-part]').forEach((button) => {
+      button.addEventListener('click', async () => {
+        await saveRecipePart(button.dataset.saveRecipePart, recipe);
+        editingPart = null;
+        await render();
+      });
+    });
+  }
 
   const renderSearchSuggestions = (query = '') => {
     const suggestions = new Set();
@@ -177,9 +318,9 @@ export function mountRecipesView(root, { listRecipes, saveRecipe, deleteRecipe }
       <div class="panel home-create-panel recipe-create-panel">
         <div class="home-create-toolbar">
           <div class="home-create-actions">
+            <button type="button" class="selected-metric-chip home-create-chip" data-new-recipe>New Recipe</button>
             <button type="button" class="selected-metric-chip home-create-chip" data-recipe-mode="import">Import Recipe</button>
             <button type="button" class="selected-metric-chip home-create-chip" id="recipeExportArchive">Export Archive</button>
-            <button type="button" class="selected-metric-chip home-create-chip" id="deleteRecipeSettingsChip">Delete Recipe</button>
           </div>
         </div>
       </div>
@@ -196,13 +337,12 @@ export function mountRecipesView(root, { listRecipes, saveRecipe, deleteRecipe }
       mode = 'import';
       renderImport();
     });
+    root.querySelector('[data-new-recipe]').addEventListener('click', () => {
+      editingId = null;
+      renderEditor();
+    });
     root.querySelector('#recipeExportArchive').addEventListener('click', () => {
       downloadJson('quantifi-recipes.json', { schemaVersion: 1, recipes });
-    });
-    root.querySelector('#deleteRecipeSettingsChip').addEventListener('click', () => {
-      mode = 'delete';
-      deleteView ||= mountRecipesSettingsView(root, { listRecipes, deleteRecipe });
-      deleteView.refresh();
     });
 
     const searchInput = root.querySelector('#recipeSearch');
@@ -213,7 +353,8 @@ export function mountRecipesView(root, { listRecipes, saveRecipe, deleteRecipe }
     root.querySelector('#recipeList').addEventListener('click', async (event) => {
       const copyButton = event.target.closest('[data-copy-recipe]');
       if (copyButton) {
-        const recipe = recipes.find((item) => item.id === copyButton.dataset.copyRecipe);
+        const copyId = copyButton.dataset.copyRecipe;
+        const recipe = recipes.find((item) => String(item.id) === String(copyId));
         if (recipe) {
           const text = JSON.stringify(recipe, null, 2);
           try {
@@ -236,6 +377,26 @@ export function mountRecipesView(root, { listRecipes, saveRecipe, deleteRecipe }
         }
         return;
       }
+      const editButton = event.target.closest('[data-edit-recipe]');
+      if (editButton) {
+        editingId = editButton.dataset.editRecipe;
+        renderEditor();
+        return;
+      }
+      const deleteButton = event.target.closest('[data-delete-recipe]');
+      if (deleteButton) {
+        const deleteId = deleteButton.dataset.deleteRecipe;
+        const recipe = recipes.find((item) => String(item.id) === String(deleteId));
+        if (recipe && window.confirm(`Delete "${recipe.name}"?`)) {
+          try {
+            await deleteRecipe(recipe.id);
+            await render();
+          } catch (error) {
+            window.alert(`Failed to delete recipe: ${error.message}`);
+          }
+        }
+        return;
+      }
       const button = event.target.closest('[data-open-recipe]');
       if (!button) return;
       selectedRecipeId = button.dataset.openRecipe;
@@ -247,6 +408,12 @@ export function mountRecipesView(root, { listRecipes, saveRecipe, deleteRecipe }
     renderSearchSuggestions();
     renderRecipeCards();
   };
+
+  function renderEditor() {
+    mode = 'editor';
+    editingPart = null;
+    renderRecipeEditor();
+  }
 
   const renderImport = () => {
     root.innerHTML = `
@@ -451,6 +618,38 @@ export function mountRecipesView(root, { listRecipes, saveRecipe, deleteRecipe }
     `;
   }
 
+  function renderTitleYieldEditorFull(recipe) {
+    return `
+      <div class="recipe-part-editor">
+        <label>Name
+          <input data-edit-recipe-name value="${escapeHtml(recipe.name)}" />
+        </label>
+        <label>Description
+          <textarea data-edit-recipe-description rows="3">${escapeHtml(recipe.description || '')}</textarea>
+        </label>
+        <label>Source
+          <input data-edit-recipe-source value="${escapeHtml(recipe.source || '')}" />
+        </label>
+        <label>Status
+          <select data-edit-recipe-status>
+            <option value="unknown" ${recipe.status === 'unknown' ? 'selected' : ''}>Unknown</option>
+            <option value="tried" ${recipe.status === 'tried' ? 'selected' : ''}>Tried</option>
+            <option value="untried" ${recipe.status === 'untried' || !recipe.status ? 'selected' : ''}>Untried</option>
+          </select>
+        </label>
+        <label>Yield amount
+          <input data-edit-recipe-yield type="number" min="0.25" step="0.25" value="${escapeHtml(recipe.yield?.amount ?? '')}" />
+        </label>
+        <label>Yield unit
+          <input data-edit-recipe-yield-unit value="${escapeHtml(recipe.yield?.unit ?? 'servings')}" />
+        </label>
+        <label>Tags (comma separated)
+          <input data-edit-recipe-tags value="${escapeHtml((recipe.tags || []).join(', '))}" />
+        </label>
+      </div>
+    `;
+  }
+
   async function saveRecipePart(part, recipe) {
     try {
       let updatedRecipe;
@@ -462,10 +661,29 @@ export function mountRecipesView(root, { listRecipes, saveRecipe, deleteRecipe }
       } else if (part === 'steps') {
         updatedRecipe = applyRecipePartEdit(recipe, part, root.querySelector('[data-edit-recipe-steps]').value);
       } else if (part === 'title-yield') {
-        updatedRecipe = applyRecipePartEdit(recipe, part, {
-          name: root.querySelector('[data-edit-recipe-name]').value,
-          yieldAmount: root.querySelector('[data-edit-recipe-yield]').value,
-        });
+        const name = root.querySelector('[data-edit-recipe-name]').value;
+        const description = root.querySelector('[data-edit-recipe-description]')?.value || '';
+        const source = root.querySelector('[data-edit-recipe-source]')?.value || '';
+        const status = root.querySelector('[data-edit-recipe-status]')?.value || 'unknown';
+        const yieldAmount = root.querySelector('[data-edit-recipe-yield]').value;
+        const yieldUnit = root.querySelector('[data-edit-recipe-yield-unit]')?.value || 'servings';
+        const tags = (root.querySelector('[data-edit-recipe-tags]')?.value || '')
+          .split(',')
+          .map((tag) => tag.trim())
+          .filter(Boolean);
+        
+        updatedRecipe = {
+          ...recipe,
+          name,
+          description,
+          source,
+          status,
+          yield: {
+            amount: Number(yieldAmount) || null,
+            unit: yieldUnit,
+          },
+          tags,
+        };
       }
       await saveRecipe(updatedRecipe);
       editingPart = null;
@@ -476,7 +694,7 @@ export function mountRecipesView(root, { listRecipes, saveRecipe, deleteRecipe }
   }
 
   function renderCookingView() {
-    const recipe = recipes.find((item) => item.id === selectedRecipeId);
+    const recipe = recipes.find((item) => String(item.id) === String(selectedRecipeId));
     if (!recipe) {
       mode = 'library';
       renderLibrary();
@@ -534,49 +752,28 @@ export function mountRecipesView(root, { listRecipes, saveRecipe, deleteRecipe }
     root.innerHTML = `
       ${renderBackButton('data-back-to-recipes')}
       <div class="panel workflow-card">
-        ${renderRecipeSectionHeading(
-          editingPart === 'title-yield' ? 'Edit title and yield' : recipe.name,
-          'title-yield',
-          'Edit title and yield'
-        )}
-        ${editingPart === 'title-yield'
-          ? renderTitleYieldEditor(recipe)
-          : `
-            ${recipe.description ? `<p>${escapeHtml(recipe.description)}</p>` : ''}
-            <div class="recipe-yield-controls">
-              <label>Yield / people<input id="recipeTargetYield" type="number" min="0.25" step="0.25" value="${escapeHtml(targetYield)}" /></label>
-              <button type="button" id="recipeResetYield" class="secondary">Reset</button>
-              <label class="recipe-exact-toggle"><input id="recipeShowExact" type="checkbox" ${showExact ? 'checked' : ''} />Show exact values</label>
-            </div>
-            ${recipe.tricks?.length ? `<p class="recipe-tip"><strong>Tricks:</strong> ${recipe.tricks.map(escapeHtml).join(' • ')}</p>` : ''}
-          `}
+        ${renderRecipeSectionHeading(recipe.name)}
+        ${recipe.description ? `<p>${escapeHtml(recipe.description)}</p>` : ''}
+        <div class="recipe-yield-controls">
+          <label>Yield / people<input id="recipeTargetYield" type="number" min="0.25" step="0.25" value="${escapeHtml(targetYield)}" /></label>
+          <button type="button" id="recipeResetYield" class="secondary">Reset</button>
+          <label class="recipe-exact-toggle"><input id="recipeShowExact" type="checkbox" ${showExact ? 'checked' : ''} />Show exact values</label>
+        </div>
+        ${recipe.tricks?.length ? `<p class="recipe-tip"><strong>Tricks:</strong> ${recipe.tricks.map(escapeHtml).join(' • ')}</p>` : ''}
       </div>
       <div class="recipe-cooking-layout">
         <section class="panel">
-          ${renderRecipeSectionHeading('Ingredients', 'ingredients', 'Edit ingredients')}
-          ${editingPart === 'ingredients' ? renderIngredientsEditor(recipe) : `${ingredientRows || '<p class="muted-text">No ingredients.</p>'}`}
+          ${renderRecipeSectionHeading('Ingredients')}
+          ${ingredientRows || '<p class="muted-text">No ingredients.</p>'}
         </section>
         <section class="panel">
-          ${renderRecipeSectionHeading('Steps', 'steps', 'Edit steps')}
-          ${editingPart === 'steps' ? renderStepsEditor(recipe) : `${stepRows || '<p class="muted-text">No steps.</p>'}`}
+          ${renderRecipeSectionHeading('Steps')}
+          ${stepRows || '<p class="muted-text">No steps.</p>'}
         </section>
       </div>
     `;
 
     root.querySelector('[data-back-to-recipes]').addEventListener('click', renderLibrary);
-    root.querySelectorAll('[data-edit-recipe-part]').forEach((button) => {
-      button.addEventListener('click', () => {
-        editingPart = button.dataset.editRecipePart;
-        renderCookingView();
-      });
-    });
-    root.querySelector('[data-save-recipe-part]')?.addEventListener('click', async (event) => {
-      await saveRecipePart(event.target.dataset.saveRecipePart, recipe);
-    });
-    root.querySelector('[data-cancel-recipe-part]')?.addEventListener('click', () => {
-      editingPart = null;
-      renderCookingView();
-    });
     root.querySelector('#recipeTargetYield')?.addEventListener('change', (event) => {
       const value = Number(event.target.value);
       if (!Number.isFinite(value) || value <= 0) return;
@@ -605,6 +802,7 @@ export function mountRecipesView(root, { listRecipes, saveRecipe, deleteRecipe }
     if (mode === 'library') renderLibrary();
     else if (mode === 'import') renderImport();
     else if (mode === 'cook') renderCookingView();
+    else if (mode === 'editor') renderEditor();
   }
 
   render();

@@ -154,10 +154,10 @@ export async function deleteBook(id) {
 
 export async function seedBaseRecipes() {
   const existing = await listRecipes();
-  const existingIds = new Set(existing.map((recipe) => recipe.id));
-  const missing = DUMMY_RECIPES.filter((recipe) => !existingIds.has(recipe.id));
-  for (const recipe of missing) await saveRecipe(recipe);
-  return missing.length > 0;
+  // Only seed dummy recipes if user has no recipes at all
+  if (existing.length > 0) return false;
+  for (const recipe of DUMMY_RECIPES) await saveRecipe(recipe);
+  return true;
 }
 
 export async function putRecord(storeName, record) {
