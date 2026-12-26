@@ -74,7 +74,7 @@ export function mountStrengthSetEditor({
           `;
           const tempoEditorLabel = `
             <label>
-              Tempo
+              Tempo (eccentric-pause-concentric-pause)
               <input type="text" class="strength-set-edit-tempo" value="${set.tempo || ''}" placeholder="3-1-1-0" />
             </label>
           `;
