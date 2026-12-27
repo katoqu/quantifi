@@ -5,6 +5,17 @@ import { findWorkoutMetricMatches, parseWorkoutImportJson } from './workout-impo
 import { renderBackButton, renderButton, renderIconButton } from './ui-buttons.js';
 import { icon } from './icons.js';
 import { resolveLoadRole } from './strength-metric.js';
+import {
+  acquireHoldWakeLock,
+  getHoldTimerDisplay,
+  hasHoldTimerCompleted,
+  loadHoldTimerSettings,
+  parseHoldTargetMs,
+  playHoldCompletionBeep,
+  primeHoldTimerAudio,
+  releaseHoldWakeLock,
+  vibrateHoldCompletion,
+} from './hold-timer.js';
 
 const CREATE_IMPORTED_METRIC = '__create_new__';
 
@@ -100,10 +111,14 @@ export function mountWorkoutsView(root, {
   let sessionRecordedAt = null;
   let activeExerciseIndex = 0;
   let editingExerciseIndex = null;
-  let holdStopwatchStartedAt = null;
-  let holdStopwatchElapsedMs = 0;
-  let holdStopwatchInterval = null;
-  let holdStopwatchExerciseIndex = null;
+  let holdTimerStartedAt = null;
+  let holdTimerElapsedMs = 0;
+  let holdTimerInterval = null;
+  let holdTimerExerciseIndex = null;
+  let holdTimerTargetMs = 0;
+  let holdTimerSignaled = false;
+  let holdTimerOverlay = null;
+  let holdTimerOverlayOpen = false;
   let reviewResult = null;
   let reviewRange = null;
   let reviewPlanId = null;
@@ -475,65 +490,228 @@ export function mountWorkoutsView(root, {
     };
   }
 
-  function getHoldStopwatchElapsedMs() {
-    return holdStopwatchElapsedMs
-      + (holdStopwatchStartedAt === null ? 0 : Date.now() - holdStopwatchStartedAt);
+  function getHoldTimerElapsedMs() {
+    return holdTimerElapsedMs
+      + (holdTimerStartedAt === null ? 0 : Date.now() - holdTimerStartedAt);
   }
 
-  function formatHoldStopwatch(elapsedMs) {
-    const tenths = Math.floor(elapsedMs / 100) % 10;
-    const totalSeconds = Math.floor(elapsedMs / 1000);
-    const minutes = Math.floor(totalSeconds / 60);
-    const seconds = String(totalSeconds % 60).padStart(2, '0');
-    return `${String(minutes).padStart(2, '0')}:${seconds}.${tenths}`;
-  }
-
-  function updateHoldStopwatch() {
-    if (holdStopwatchExerciseIndex === null) return;
-    const elapsedMs = getHoldStopwatchElapsedMs();
-    const stopwatch = root.querySelector(`[data-hold-stopwatch="${holdStopwatchExerciseIndex}"]`);
-    const readout = stopwatch?.querySelector('.workout-hold-stopwatch-readout');
-    const toggle = stopwatch?.querySelector('[data-hold-stopwatch-toggle]');
-    const reset = stopwatch?.querySelector('[data-hold-stopwatch-reset]');
+  function resolveHoldTimerTargetMs(exerciseIndex) {
+    if (holdTimerExerciseIndex === exerciseIndex && holdTimerTargetMs > 0) return holdTimerTargetMs;
     const durationInput = root.querySelector(
-      `[data-session-exercise="${holdStopwatchExerciseIndex}"] .workout-reps`
+      `[data-session-exercise="${exerciseIndex}"] .workout-reps`
     );
-    if (readout) readout.textContent = formatHoldStopwatch(elapsedMs);
-    if (toggle) {
-      toggle.textContent = holdStopwatchStartedAt === null ? 'Start' : 'Pause';
-      toggle.setAttribute('aria-label', holdStopwatchStartedAt === null ? 'Start hold stopwatch' : 'Pause hold stopwatch');
+    const exercise = sessionPlan?.exercises[exerciseIndex];
+    return parseHoldTargetMs(durationInput?.value, exercise?.targetDurationSeconds ?? 30);
+  }
+
+  function ensureHoldTimerOverlay() {
+    if (holdTimerOverlay) return holdTimerOverlay;
+    holdTimerOverlay = document.createElement('div');
+    holdTimerOverlay.className = 'hold-timer-overlay hidden';
+    holdTimerOverlay.setAttribute('role', 'dialog');
+    holdTimerOverlay.setAttribute('aria-modal', 'true');
+    holdTimerOverlay.setAttribute('aria-label', 'Hold timer');
+    holdTimerOverlay.innerHTML = `
+      <div class="hold-timer-overlay-content">
+        <p class="hold-timer-overlay-exercise" data-hold-timer-overlay-exercise></p>
+        <output class="hold-timer-overlay-readout" data-hold-timer-overlay-readout aria-live="off">00:00.0</output>
+        <p class="hold-timer-overlay-phase" data-hold-timer-overlay-phase aria-live="polite"></p>
+        <p class="hold-timer-overlay-sets" data-hold-timer-overlay-sets></p>
+        <div class="hold-timer-overlay-actions">
+          <button type="button" class="primary" data-hold-timer-overlay-toggle>Start</button>
+          <button type="button" class="primary" data-hold-timer-overlay-add>Add set</button>
+          <button type="button" class="secondary" data-hold-timer-overlay-reset>Reset</button>
+          <button type="button" class="secondary" data-hold-timer-overlay-close>Close</button>
+        </div>
+      </div>
+    `;
+    holdTimerOverlay.addEventListener('click', (event) => {
+      if (event.target.closest('[data-hold-timer-overlay-toggle]')) {
+        toggleHoldTimer(holdTimerExerciseIndex);
+        return;
+      }
+      if (event.target.closest('[data-hold-timer-overlay-add]')) {
+        addSetFromHoldTimerOverlay();
+        return;
+      }
+      if (event.target.closest('[data-hold-timer-overlay-reset]')) {
+        resetHoldTimer();
+        return;
+      }
+      if (event.target.closest('[data-hold-timer-overlay-close]')) {
+        closeHoldTimerOverlay();
+      }
+    });
+    holdTimerOverlay.addEventListener('keydown', (event) => {
+      if (event.key === 'Escape') closeHoldTimerOverlay();
+    });
+    document.body.append(holdTimerOverlay);
+    return holdTimerOverlay;
+  }
+
+  function openHoldTimerOverlay(exerciseIndex) {
+    if (!loadHoldTimerSettings().fullscreen) return;
+    if (holdTimerExerciseIndex !== exerciseIndex) {
+      resetHoldTimer();
+      holdTimerExerciseIndex = exerciseIndex;
     }
+    holdTimerOverlayOpen = true;
+    const overlay = ensureHoldTimerOverlay();
+    const exercise = sessionPlan?.exercises[exerciseIndex];
+    overlay.querySelector('[data-hold-timer-overlay-exercise]').textContent =
+      metricFor(exercise?.metricId)?.name || 'Hold timer';
+    overlay.classList.remove('hidden');
+    updateHoldTimer();
+    overlay.querySelector('[data-hold-timer-overlay-toggle]')?.focus();
+  }
+
+  function closeHoldTimerOverlay() {
+    holdTimerOverlayOpen = false;
+    holdTimerOverlay?.classList.add('hidden');
+  }
+
+  function updateHoldTimerOverlay(display, elapsedMs) {
+    if (!holdTimerOverlayOpen || !holdTimerOverlay) return;
+    const readout = holdTimerOverlay.querySelector('[data-hold-timer-overlay-readout]');
+    if (readout) {
+      readout.textContent = display.text;
+      readout.classList.toggle('is-overtime', display.phase === 'overtime');
+    }
+    const phase = holdTimerOverlay.querySelector('[data-hold-timer-overlay-phase]');
+    if (phase) {
+      phase.textContent = display.phase === 'overtime' ? 'Target reached · overtime' : 'Remaining';
+    }
+    const toggle = holdTimerOverlay.querySelector('[data-hold-timer-overlay-toggle]');
+    if (toggle) toggle.textContent = holdTimerStartedAt === null ? 'Start' : 'Pause';
+    const reset = holdTimerOverlay.querySelector('[data-hold-timer-overlay-reset]');
     if (reset) reset.disabled = elapsedMs === 0;
+    const setsLine = holdTimerOverlay.querySelector('[data-hold-timer-overlay-sets]');
+    if (setsLine) {
+      const recordedCount = holdTimerExerciseIndex === null
+        ? 0
+        : (sessionSets[holdTimerExerciseIndex]?.length || 0);
+      setsLine.textContent = recordedCount > 0 ? `Sets recorded: ${recordedCount}` : '';
+    }
+  }
+
+  function addSetFromHoldTimerOverlay() {
+    const exerciseIndex = holdTimerExerciseIndex;
+    if (exerciseIndex === null) return;
+    const card = root.querySelector(`[data-session-exercise="${exerciseIndex}"]`);
+    const addButton = card?.querySelector('.workout-add-set');
+    if (!addButton) return;
+
+    // Freeze the elapsed time so the recorded set matches the display.
+    pauseHoldTimer();
+
+    const elapsedMs = getHoldTimerElapsedMs();
+    const durationInput = card.querySelector('.workout-reps');
+    if (durationInput && elapsedMs > 0) {
+      durationInput.value = (elapsedMs / 1000).toFixed(1);
+    }
+    const nextTargetMs = holdTimerTargetMs > 0
+      ? holdTimerTargetMs
+      : resolveHoldTimerTargetMs(exerciseIndex);
+
+    // Delegate to the card's Add set handler so validation and prefills stay identical.
+    const setsBefore = sessionSets[exerciseIndex]?.length || 0;
+    addButton.click();
+    if ((sessionSets[exerciseIndex]?.length || 0) <= setsBefore) return;
+
+    // Reset for the next set, keeping the chosen target in the Hold field.
+    resetHoldTimer();
+    if (durationInput) durationInput.value = String(nextTargetMs / 1000);
+    updateHoldTimer();
+  }
+
+  function updateHoldTimer() {
+    if (holdTimerExerciseIndex === null) return;
+    const elapsedMs = getHoldTimerElapsedMs();
+    const targetMs = resolveHoldTimerTargetMs(holdTimerExerciseIndex);
+    const display = getHoldTimerDisplay(elapsedMs, targetMs);
+
+    if (holdTimerStartedAt !== null && !holdTimerSignaled && hasHoldTimerCompleted(elapsedMs, targetMs)) {
+      holdTimerSignaled = true;
+      const settings = loadHoldTimerSettings();
+      if (settings.sound) playHoldCompletionBeep();
+      if (settings.vibration) vibrateHoldCompletion();
+    }
+
+    const timer = root.querySelector(`[data-hold-timer="${holdTimerExerciseIndex}"]`);
+    const readout = timer?.querySelector('.workout-hold-timer-readout');
+    if (readout) {
+      readout.textContent = display.text;
+      readout.classList.toggle('is-overtime', display.phase === 'overtime');
+    }
+    const toggle = timer?.querySelector('[data-hold-timer-toggle]');
+    if (toggle) {
+      toggle.textContent = holdTimerStartedAt === null ? 'Start' : 'Pause';
+      toggle.setAttribute('aria-label', holdTimerStartedAt === null ? 'Start hold timer' : 'Pause hold timer');
+    }
+    const reset = timer?.querySelector('[data-hold-timer-reset]');
+    if (reset) reset.disabled = elapsedMs === 0;
+    const durationInput = root.querySelector(
+      `[data-session-exercise="${holdTimerExerciseIndex}"] .workout-reps`
+    );
     if (durationInput && elapsedMs > 0) durationInput.value = (elapsedMs / 1000).toFixed(1);
+    updateHoldTimerOverlay(display, elapsedMs);
   }
 
-  function pauseHoldStopwatch() {
-    if (holdStopwatchStartedAt === null) return;
-    holdStopwatchElapsedMs = getHoldStopwatchElapsedMs();
-    holdStopwatchStartedAt = null;
-    clearInterval(holdStopwatchInterval);
-    holdStopwatchInterval = null;
-    updateHoldStopwatch();
+  function toggleHoldTimer(exerciseIndex) {
+    if (exerciseIndex === null || exerciseIndex === undefined) return;
+    if (holdTimerExerciseIndex !== exerciseIndex) {
+      resetHoldTimer();
+      holdTimerExerciseIndex = exerciseIndex;
+    }
+    if (holdTimerStartedAt === null) {
+      if (holdTimerTargetMs <= 0) {
+        holdTimerTargetMs = resolveHoldTimerTargetMs(exerciseIndex);
+        holdTimerSignaled = false;
+      }
+      primeHoldTimerAudio();
+      if (loadHoldTimerSettings().wakeLock) acquireHoldWakeLock();
+      holdTimerStartedAt = Date.now();
+      holdTimerInterval = setInterval(updateHoldTimer, 100);
+    } else {
+      pauseHoldTimer();
+    }
+    updateHoldTimer();
   }
 
-  function resetHoldStopwatch() {
-    pauseHoldStopwatch();
-    if (holdStopwatchExerciseIndex !== null) {
+  function pauseHoldTimer() {
+    if (holdTimerStartedAt === null) return;
+    holdTimerElapsedMs = getHoldTimerElapsedMs();
+    holdTimerStartedAt = null;
+    clearInterval(holdTimerInterval);
+    holdTimerInterval = null;
+    releaseHoldWakeLock();
+    updateHoldTimer();
+  }
+
+  function resetHoldTimer() {
+    pauseHoldTimer();
+    if (holdTimerExerciseIndex !== null) {
       const durationInput = root.querySelector(
-        `[data-session-exercise="${holdStopwatchExerciseIndex}"] .workout-reps`
+        `[data-session-exercise="${holdTimerExerciseIndex}"] .workout-reps`
       );
       if (durationInput) durationInput.value = '';
     }
-    holdStopwatchElapsedMs = 0;
-    updateHoldStopwatch();
+    holdTimerElapsedMs = 0;
+    holdTimerTargetMs = 0;
+    holdTimerSignaled = false;
+    updateHoldTimer();
   }
 
-  function clearHoldStopwatch() {
-    clearInterval(holdStopwatchInterval);
-    holdStopwatchInterval = null;
-    holdStopwatchStartedAt = null;
-    holdStopwatchElapsedMs = 0;
-    holdStopwatchExerciseIndex = null;
+  function clearHoldTimer() {
+    clearInterval(holdTimerInterval);
+    holdTimerInterval = null;
+    holdTimerStartedAt = null;
+    holdTimerElapsedMs = 0;
+    holdTimerExerciseIndex = null;
+    holdTimerTargetMs = 0;
+    holdTimerSignaled = false;
+    releaseHoldWakeLock();
+    closeHoldTimerOverlay();
   }
 
   function updateSessionProgress() {
@@ -636,11 +814,18 @@ export function mountWorkoutsView(root, {
       const loadLabel = `<label${loadRole === 'none' ? ' class="hidden"' : ''}>${loadLabelText}<input type="number" class="workout-load" min="0" step="0.5" value="${loadRole === 'none' ? '' : escapeHtml(previousLoad)}"${loadRequired ? ' required' : ''}${loadRole === 'none' ? ' disabled' : ''} /></label>`;
       const measureLabel = `<label>${duration ? 'Hold (seconds)' : 'Reps'}<input type="number" class="workout-reps" min="${duration ? '0.01' : '1'}" step="${duration ? 'any' : '1'}" value="${targetValue}" required /></label>`;
       const tempoLabel = '<label>Tempo (eccentric-pause-concentric-pause)<input type="text" class="workout-tempo" inputmode="text" placeholder="3-1-1-0" /></label>';
-      const stopwatch = duration ? `
-        <div class="workout-hold-stopwatch" data-hold-stopwatch="${index}">
-          <output class="workout-hold-stopwatch-readout" aria-live="off">${escapeHtml(formatHoldStopwatch(getHoldStopwatchElapsedMs()))}</output>
-          <button type="button" class="secondary" data-hold-stopwatch-toggle aria-label="${holdStopwatchStartedAt === null ? 'Start' : 'Pause'} hold stopwatch">${holdStopwatchStartedAt === null ? 'Start' : 'Pause'}</button>
-          <button type="button" class="secondary" data-hold-stopwatch-reset ${getHoldStopwatchElapsedMs() === 0 ? 'disabled' : ''}>Reset</button>
+      const holdTimerElapsed = holdTimerExerciseIndex === index ? getHoldTimerElapsedMs() : 0;
+      const holdTimerTarget = holdTimerExerciseIndex === index && holdTimerTargetMs > 0
+        ? holdTimerTargetMs
+        : parseHoldTargetMs(targetValue, 30);
+      const holdTimerDisplay = getHoldTimerDisplay(holdTimerElapsed, holdTimerTarget);
+      const holdTimerRunning = holdTimerExerciseIndex === index && holdTimerStartedAt !== null;
+      const holdTimer = duration ? `
+        <div class="workout-hold-timer" data-hold-timer="${index}">
+          <output class="workout-hold-timer-readout${holdTimerDisplay.phase === 'overtime' ? ' is-overtime' : ''}" aria-live="off">${escapeHtml(holdTimerDisplay.text)}</output>
+          <button type="button" class="secondary" data-hold-timer-toggle aria-label="${holdTimerRunning ? 'Pause' : 'Start'} hold timer">${holdTimerRunning ? 'Pause' : 'Start'}</button>
+          <button type="button" class="secondary" data-hold-timer-reset ${holdTimerElapsed === 0 ? 'disabled' : ''}>Reset</button>
+          ${loadHoldTimerSettings().fullscreen ? `<button type="button" class="secondary compact-icon-button" data-hold-timer-expand aria-label="Open fullscreen hold timer" title="Fullscreen timer">${icon('maximize', 16)}</button>` : ''}
         </div>
       ` : '';
       return `
@@ -652,7 +837,7 @@ export function mountWorkoutsView(root, {
             ${duration ? `${measureLabel}${loadLabel}` : `${loadLabel}${measureLabel}`}
           </div>
           ${tempoLabel}
-          ${stopwatch}
+          ${holdTimer}
           <button type="button" class="secondary workout-add-set">Add set</button>
           <div class="list workout-set-list"></div>
           ${actionButton}
@@ -1355,22 +1540,16 @@ export function mountWorkoutsView(root, {
     const sessionExerciseCard = event.target.closest('[data-session-exercise]');
     if (sessionExerciseCard) {
       const exerciseIndex = Number(sessionExerciseCard.dataset.sessionExercise);
-      if (event.target.closest('[data-hold-stopwatch-toggle]')) {
-        if (holdStopwatchExerciseIndex !== exerciseIndex) {
-          resetHoldStopwatch();
-          holdStopwatchExerciseIndex = exerciseIndex;
-        }
-        if (holdStopwatchStartedAt === null) {
-          holdStopwatchStartedAt = Date.now();
-          holdStopwatchInterval = setInterval(updateHoldStopwatch, 100);
-        } else {
-          pauseHoldStopwatch();
-        }
-        updateHoldStopwatch();
+      if (event.target.closest('[data-hold-timer-toggle]')) {
+        toggleHoldTimer(exerciseIndex);
         return;
       }
-      if (event.target.closest('[data-hold-stopwatch-reset]')) {
-        resetHoldStopwatch();
+      if (event.target.closest('[data-hold-timer-reset]')) {
+        resetHoldTimer();
+        return;
+      }
+      if (event.target.closest('[data-hold-timer-expand]')) {
+        openHoldTimerOverlay(exerciseIndex);
         return;
       }
       const addSetButton = event.target.closest('.workout-add-set');
@@ -1381,9 +1560,9 @@ export function mountWorkoutsView(root, {
 
     const finishExerciseButton = event.target.closest('[data-finish-exercise]');
     if (finishExerciseButton) {
-      pauseHoldStopwatch();
+      pauseHoldTimer();
       if (!sessionSets[activeExerciseIndex]?.length) return;
-      clearHoldStopwatch();
+      clearHoldTimer();
       completedExercises[activeExerciseIndex] = true;
       activeExerciseIndex = sessionPlan.exercises.findIndex(
         (_, index) => index > activeExerciseIndex && !completedExercises[index]
@@ -1400,8 +1579,8 @@ export function mountWorkoutsView(root, {
     if (finishEditButton) {
       const editedSets = sessionSets[editingExerciseIndex] || [];
       if (!editedSets.length) return;
-      pauseHoldStopwatch();
-      clearHoldStopwatch();
+      pauseHoldTimer();
+      clearHoldTimer();
       editingExerciseIndex = null;
       render();
       focusSessionStep();
@@ -1623,7 +1802,7 @@ export function mountWorkoutsView(root, {
     if (event.target.closest('[data-cancel-session]')) {
       const hasSets = sessionSets.some((sets) => sets.length > 0);
       if (hasSets && !window.confirm('Discard the workout in progress?')) return;
-      clearHoldStopwatch();
+      clearHoldTimer();
       sessionPlan = null;
       sessionSets = [];
       completedExercises = [];

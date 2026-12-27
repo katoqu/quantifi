@@ -73,6 +73,7 @@ import { mountBackupController } from './backup-controller.js';
 import {
   mountTabVisibilitySettings,
 } from './tab-settings.js';
+import { mountHoldTimerSettings } from './hold-timer.js';
 import {
   formatNutrientValue,
   filterNutritionDaysForPeriod,
@@ -250,6 +251,7 @@ const ui = {
   settingsMetricsPanel: document.querySelector('#settingsMetricsPanel'),
   showArchivedMetricsToggle: document.querySelector('#showArchivedMetricsToggle'),
   tabVisibilitySettings: document.querySelector('#tabVisibilitySettings'),
+  holdTimerSettings: document.querySelector('#holdTimerSettings'),
   backupReminderBanner: document.querySelector('#backupReminderBanner'),
   unsavedCount: document.querySelector('#unsavedCount'),
   backupExportButton: document.querySelector('#backupExportButton'),
@@ -297,6 +299,11 @@ function resetUnsavedCount(options) {
 mountTabVisibilitySettings({
   tabs: ui.tabs,
   root: ui.tabVisibilitySettings,
+  storage: localStorage,
+});
+
+mountHoldTimerSettings({
+  root: ui.holdTimerSettings,
   storage: localStorage,
 });
 

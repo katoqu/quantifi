@@ -546,22 +546,100 @@ button:hover { filter: brightness(0.98); }
   font-size: 0.75rem;
 }
 
-.workout-hold-stopwatch {
+.workout-hold-timer {
   display: flex;
   align-items: center;
   gap: 6px;
 }
 
-.workout-hold-stopwatch-readout {
+.workout-hold-timer-readout {
   min-width: 5.5ch;
   font-variant-numeric: tabular-nums;
   font-weight: 700;
 }
 
-.workout-hold-stopwatch button {
+.workout-hold-timer-readout.is-overtime {
+  color: #c2410c;
+}
+
+.workout-hold-timer button {
   min-height: 36px;
   padding: 6px 10px;
   font-size: 0.85rem;
+}
+
+.hold-timer-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 100;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: rgba(15, 23, 42, 0.97);
+  color: #f8fafc;
+}
+
+.hold-timer-overlay-content {
+  width: 100%;
+  padding: 24px;
+  text-align: center;
+}
+
+.hold-timer-overlay-exercise {
+  margin: 0 0 8px;
+  font-size: 1.4rem;
+  font-weight: 600;
+}
+
+.hold-timer-overlay-readout {
+  display: block;
+  font-size: clamp(4.5rem, 26vw, 11rem);
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.1;
+}
+
+.hold-timer-overlay-readout.is-overtime {
+  color: #fb923c;
+}
+
+.hold-timer-overlay-phase {
+  min-height: 1.5em;
+  margin: 8px 0 0;
+  color: #cbd5e1;
+  font-size: 1.1rem;
+}
+
+.hold-timer-overlay-sets {
+  min-height: 1.5em;
+  margin: 4px 0 0;
+  color: #fbbf24;
+  font-size: 1.1rem;
+  font-weight: 600;
+}
+
+.hold-timer-overlay-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  justify-content: center;
+  margin-top: 28px;
+}
+
+.hold-timer-overlay-actions button {
+  min-height: 56px;
+  padding: 12px 28px;
+  font-size: 1.2rem;
+}
+
+.hold-timer-settings {
+  display: grid;
+  gap: 10px;
+}
+
+.hold-timer-setting-hint {
+  margin: 2px 0 0 24px;
+  font-size: 0.8rem;
 }
 
 .workout-add-set {

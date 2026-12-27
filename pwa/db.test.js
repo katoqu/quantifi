@@ -547,3 +547,43 @@ test('includes recipes in CSV backup round-trips', async () => {
   assert.equal(restored[0].steps[0].text, 'Mix everything.');
   assert.deepEqual(restored[0].tags, ['test']);
 });
+
+test('imports a new recipe even when a differently named recipe exists', async () => {
+  for (const records of stores.values()) records.clear();
+  const { exportDataAsCsv, importCsvText, listRecipes, saveRecipe } = await import('./db.js');
+  await saveRecipe({ name: 'CSV recipe', yield: { amount: 1, unit: 'servings' } });
+  const csv = await exportDataAsCsv();
+
+  for (const records of stores.values()) records.clear();
+  await saveRecipe({ name: 'Different recipe', yield: { amount: 1, unit: 'servings' } });
+  const imported = await importCsvText(csv);
+  assert.equal(imported.recipes, 1);
+  const names = (await listRecipes()).map((recipe) => recipe.name).sort();
+  assert.deepEqual(names, ['CSV recipe', 'Different recipe']);
+
+  const duplicate = await importCsvText(csv);
+  assert.equal(duplicate.recipes, 0, 're-import must skip only the matching recipe');
+  assert.equal((await listRecipes()).length, 2);
+});
+
+test('refuses to delete a recipe without an ID', async () => {
+  const { deleteRecipe } = await import('./db.js');
+  await assert.rejects(deleteRecipe(), /recipe ID is required/i);
+  await assert.rejects(deleteRecipe(''), /recipe ID is required/i);
+});
+
+test('lists recipes newest first by updated or created date', async () => {
+  stores.get('recipes').clear();
+  const { listRecipes } = await import('./db.js');
+  stores.get('recipes').set('old', {
+    id: 'old', name: 'Old', createdAt: '2026-01-01T00:00:00.000Z', updatedAt: '2026-01-02T00:00:00.000Z',
+  });
+  stores.get('recipes').set('new', {
+    id: 'new', name: 'New', createdAt: '2026-01-03T00:00:00.000Z', updatedAt: '2026-01-04T00:00:00.000Z',
+  });
+  stores.get('recipes').set('mid', {
+    id: 'mid', name: 'Mid', createdAt: '2026-01-05T00:00:00.000Z',
+  });
+  const names = (await listRecipes()).map((recipe) => recipe.name);
+  assert.deepEqual(names, ['Mid', 'New', 'Old']);
+});
