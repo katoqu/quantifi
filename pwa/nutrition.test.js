@@ -1,14 +1,17 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import {
+  formatNutrientTrendVerdict,
   getEffectiveNutritionTarget,
   getNutritionTargetRevisionsForPeriod,
   getNutritionPreviewRecords,
   filterNutritionDaysForPeriod,
   normalizeNutritionDay,
+  NUTRIENTS,
   NUTRITION_PREVIEW_LIMIT,
   normalizeNutritionTarget,
   parseNutritionImportJson,
+  summarizeNutrientTrend,
 } from './nutrition.js';
 
 test('finds effective nutrition targets and revisions for chart periods', () => {
@@ -121,4 +124,104 @@ test('rejects invalid dates, negative values, duplicate days, and empty records'
     { date: '2026-11-08', calories: 1 },
     { date: '2026-11-08', calories: 2 },
   ])), /more than one record/);
+});
+
+test('summarizes nutrient trends against per-day effective targets', () => {
+  const protein = NUTRIENTS.find((nutrient) => nutrient.id === 'protein');
+  const days = [
+    { date: '2026-01-10', values: { protein: 150 } },
+    { date: '2026-01-01', values: { protein: 120 } },
+    { date: '2026-01-02', values: { protein: null } },
+    { date: '2026-01-03', values: {} },
+  ];
+  const targets = [
+    { nutrientId: 'protein', type: 'minimum', value: 130, effectiveFrom: '2026-01-01' },
+    { nutrientId: 'protein', type: 'minimum', value: 140, effectiveFrom: '2026-01-05' },
+  ];
+  const summary = summarizeNutrientTrend(days, protein, targets);
+  assert.equal(summary.daysWithData, 2);
+  assert.equal(summary.average, 135);
+  assert.equal(summary.daysWithTarget, 2);
+  assert.equal(summary.metDays, 1);
+  assert.equal(summary.target.value, 140);
+});
+
+test('summarizes trends without targets or data', () => {
+  const protein = NUTRIENTS.find((nutrient) => nutrient.id === 'protein');
+  const noTargets = summarizeNutrientTrend([{ date: '2026-01-01', values: { protein: 100 } }], protein, []);
+  assert.equal(noTargets.target, null);
+  assert.equal(noTargets.daysWithTarget, 0);
+  assert.equal(noTargets.average, 100);
+
+  const noData = summarizeNutrientTrend([{ date: '2026-01-01', values: {} }], protein, [
+    { nutrientId: 'protein', type: 'minimum', value: 100, effectiveFrom: '2026-01-01' },
+  ]);
+  assert.equal(noData.daysWithData, 0);
+  assert.equal(noData.average, null);
+  assert.equal(noData.target.value, 100);
+});
+
+test('formats trend verdicts for each target type', () => {
+  const protein = NUTRIENTS.find((nutrient) => nutrient.id === 'protein');
+  const calories = NUTRIENTS.find((nutrient) => nutrient.id === 'calories');
+  const base = { daysWithData: 7, metDays: 3, daysWithTarget: 7 };
+
+  assert.equal(
+    formatNutrientTrendVerdict({ ...base, average: 95, target: { type: 'minimum', value: 100 } }, protein),
+    'Avg 95.0 g/day vs ≥ 100.0 g — 5.0 g short · met on 3 of 7 days'
+  );
+  assert.equal(
+    formatNutrientTrendVerdict({ ...base, average: 105, metDays: 6, target: { type: 'minimum', value: 100 } }, protein),
+    'Avg 105.0 g/day vs ≥ 100.0 g — 5.0 g above · met on 6 of 7 days'
+  );
+  assert.equal(
+    formatNutrientTrendVerdict({ ...base, average: 100, target: { type: 'minimum', value: 100 } }, protein),
+    'Avg 100.0 g/day vs ≥ 100.0 g — on target · met on 3 of 7 days'
+  );
+  assert.equal(
+    formatNutrientTrendVerdict({ ...base, average: 2100, metDays: 5, target: { type: 'maximum', value: 2000 } }, calories),
+    'Avg 2100 kcal/day vs ≤ 2000 kcal — 100 kcal over · within limit on 5 of 7 days'
+  );
+  assert.equal(
+    formatNutrientTrendVerdict({ ...base, average: 1900, target: { type: 'maximum', value: 2000 } }, calories),
+    'Avg 1900 kcal/day vs ≤ 2000 kcal — 100 kcal under · within limit on 3 of 7 days'
+  );
+  assert.equal(
+    formatNutrientTrendVerdict({ ...base, average: 120, metDays: 6, target: { type: 'range', minValue: 100, maxValue: 150 } }, protein),
+    'Avg 120.0 g/day vs 100.0–150.0 g · in range on 6 of 7 days'
+  );
+  assert.equal(
+    formatNutrientTrendVerdict({ ...base, average: 90, target: { type: 'range', minValue: 100, maxValue: 150 } }, protein),
+    'Avg 90.0 g/day vs 100.0–150.0 g — 10.0 g below range · in range on 3 of 7 days'
+  );
+  assert.equal(
+    formatNutrientTrendVerdict({ ...base, average: 160, target: { type: 'range', minValue: 100, maxValue: 150 } }, protein),
+    'Avg 160.0 g/day vs 100.0–150.0 g — 10.0 g above range · in range on 3 of 7 days'
+  );
+  assert.equal(
+    formatNutrientTrendVerdict({ ...base, average: 95, target: null }, protein),
+    'Avg 95.0 g/day · no target set'
+  );
+  assert.equal(
+    formatNutrientTrendVerdict({ daysWithData: 0, average: null, metDays: 0, daysWithTarget: 0, target: null }, protein),
+    ''
+  );
+});
+
+test('formatNutrientTrendVerdict handles partial target coverage and singular days', () => {
+  const protein = NUTRIENTS.find((nutrient) => nutrient.id === 'protein');
+  assert.equal(
+    formatNutrientTrendVerdict(
+      { daysWithData: 2, average: 130, metDays: 1, daysWithTarget: 1, target: { type: 'minimum', value: 120 } },
+      protein
+    ),
+    'Avg 130.0 g/day vs ≥ 120.0 g — 10.0 g above · met on 1 of 1 day'
+  );
+  assert.equal(
+    formatNutrientTrendVerdict(
+      { daysWithData: 2, average: 130, metDays: 0, daysWithTarget: 0, target: { type: 'minimum', value: 120 } },
+      protein
+    ),
+    'Avg 130.0 g/day vs ≥ 120.0 g — 10.0 g above'
+  );
 });

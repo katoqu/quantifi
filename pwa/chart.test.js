@@ -13,7 +13,7 @@ const sampleData = [
   { date: new Date(2026, 0, 2), dateStr: 'Jan 2', value: 4 },
 ];
 
-test('renders nutrition trends with two axes, seven legend entries, and sparse values', () => {
+test('renders one single-axis card per nutrient with verdict lines and sparse values', () => {
   const chart = generateNutritionSvgChart([
     {
       date: '2026-01-01',
@@ -41,9 +41,14 @@ test('renders nutrition trends with two axes, seven legend entries, and sparse v
     },
   ]);
 
+  assert.equal((chart.match(/<svg/g) || []).length, 7);
+  assert.equal((chart.match(/nutrition-trend-card-title/g) || []).length, 7);
   assert.match(chart, /Calories \(kcal\)/);
-  assert.match(chart, /Grams \(g\)/);
-  assert.doesNotMatch(chart, /<line x1="652" y1="[\d.]+" x2="656"/);
+  assert.match(chart, /Protein \(g\)/);
+  assert.match(chart, /aria-label="Protein trend in g"/);
+  assert.doesNotMatch(chart, /Grams \(g\)/);
+  assert.doesNotMatch(chart, /days plotted/);
+  assert.doesNotMatch(chart, /nutrition-trend-group-heading/);
   for (const nutrient of ['Calories', 'Protein', 'Carbs', 'Fat', 'Saturated fat', 'Fiber', 'Vegetables']) {
     assert.match(chart, new RegExp(nutrient));
   }
@@ -51,41 +56,86 @@ test('renders nutrition trends with two axes, seven legend entries, and sparse v
   assert.doesNotMatch(chart, /Jan 2: Carbs/);
   assert.doesNotMatch(chart, /Jan 2: Saturated fat/);
   assert.match(chart, /aria-label="Jan 1: Vegetables 400\.0 g"/);
-  assert.match(chart, /2 days plotted/);
+  assert.match(chart, /Avg 2050 kcal\/day · no target set/);
+  assert.match(chart, /Avg 132\.5 g\/day · no target set/);
 });
 
 test('renders a no-data message for an empty nutrition period', () => {
   assert.match(generateNutritionSvgChart([]), /No nutrition data in this period\./);
 });
 
-test('preserves fractional values on nutrition axes', () => {
+test('preserves fractional values on data-driven nutrition axes', () => {
   const chart = generateNutritionSvgChart([{
     date: '2026-01-01',
     values: { calories: 2000, protein: 1 },
   }]);
 
-  assert.match(chart, />0\.25<\/text>/);
   assert.match(chart, />0\.75<\/text>/);
+  assert.match(chart, />1\.25<\/text>/);
+  assert.match(chart, />1800<\/text>/);
+  assert.doesNotMatch(chart, />0<\/text>/);
 });
 
-test('groups nutrition trends by target direction', () => {
+test('starts the y axis near the data instead of zero', () => {
+  const chart = generateNutritionSvgChart([
+    { date: '2026-01-01', values: { protein: 95 } },
+    { date: '2026-01-02', values: { protein: 105 } },
+  ]);
+
+  // data 95–105 → nice-stepped axis 80–120 (capped at ~5 intervals), not 0–105
+  assert.match(chart, />80<\/text>/);
+  assert.match(chart, />120<\/text>/);
+  assert.doesNotMatch(chart, />0<\/text>/);
+});
+
+test('keeps target values inside the y axis range', () => {
+  const chart = generateNutritionSvgChart([
+    { date: '2026-01-01', values: { protein: 100 } },
+    { date: '2026-01-02', values: { protein: 110 } },
+  ], [
+    { nutrientId: 'protein', type: 'minimum', value: 60, effectiveFrom: '2026-01-01' },
+  ]);
+
+  // target 60 sits below the data (100–110); the axis must extend down to include it
+  assert.match(chart, />40<\/text>/);
+  assert.match(chart, /Protein target: 60/);
+  assert.match(chart, /stroke-dasharray="5,4"/);
+});
+
+test('guards against overzoom when data is flat', () => {
+  const chart = generateNutritionSvgChart([
+    { date: '2026-01-01', values: { protein: 100 } },
+    { date: '2026-01-02', values: { protein: 101 } },
+  ]);
+
+  // flat data 100–101 must not zoom to a 100–101 axis; min span ≈ 20% of max
+  assert.match(chart, />90<\/text>/);
+  assert.match(chart, />115<\/text>/);
+  assert.doesNotMatch(chart, />85<\/text>/);
+});
+
+test('groups nutrition trend cards by target direction', () => {
   const chart = generateNutritionSvgChart([{
     date: '2026-01-01',
     values: { calories: 2000, protein: 130, fat: 70 },
   }], [
-    { nutrientId: 'protein', type: 'minimum', effectiveFrom: '2026-01-01' },
-    { nutrientId: 'fat', type: 'maximum', effectiveFrom: '2026-01-01' },
+    { nutrientId: 'protein', type: 'minimum', value: 140, effectiveFrom: '2026-01-01' },
+    { nutrientId: 'fat', type: 'maximum', value: 80, effectiveFrom: '2026-01-01' },
   ]);
 
   assert.match(chart, /More of/);
   assert.match(chart, /Stay below/);
   assert.match(chart, /Other/);
-  assert.match(chart, /Protein/);
-  assert.match(chart, /Fat/);
-  assert.match(chart, /Calories/);
+  assert.match(chart, /Protein \(g\)/);
+  assert.match(chart, /Fat \(g\)/);
+  assert.match(chart, /Calories \(kcal\)/);
+  assert.equal((chart.match(/nutrition-trend-card-title/g) || []).length, 3);
+  assert.match(chart, /Avg 130\.0 g\/day vs ≥ 140\.0 g — 10\.0 g short · met on 0 of 1 day/);
+  assert.match(chart, /Avg 70\.0 g\/day vs ≤ 80\.0 g — 10\.0 g under · within limit on 1 of 1 day/);
+  assert.match(chart, /Avg 2000 kcal\/day · no target set/);
 });
 
-test('renders nutrition target lines and ranges in charts', () => {
+test('renders nutrition target lines and ranges in cards', () => {
   const chart = generateNutritionSvgChart([{
     date: '2026-01-01',
     values: { calories: 2000, protein: 130, fat: 70 },
@@ -95,8 +145,9 @@ test('renders nutrition target lines and ranges in charts', () => {
   ]);
 
   assert.match(chart, /Protein target: 140/);
-  assert.match(chart, /<rect x="68"[^>]+opacity="0\.10"/);
+  assert.match(chart, /<rect x="44"[^>]+opacity="0\.10"/);
   assert.match(chart, /stroke-dasharray="5,4"/);
+  assert.match(chart, /Avg 70\.0 g\/day vs 60\.0–80\.0 g · in range on 1 of 1 day/);
 });
 
 test('renders nutrition target revisions as effective-date segments', () => {
@@ -110,6 +161,28 @@ test('renders nutrition target revisions as effective-date segments', () => {
 
   assert.match(chart, /Protein target: 140/);
   assert.match(chart, /Protein target: 150/);
+  assert.match(chart, /Avg 125\.0 g\/day vs ≥ 150\.0 g — 25\.0 g short · met on 0 of 2 days/);
+});
+
+test('renders muted cards for targets without data and omits nutrients without either', () => {
+  const chart = generateNutritionSvgChart([
+    { date: '2026-01-01', values: { protein: 130 } },
+  ], [
+    { nutrientId: 'fiber', type: 'minimum', value: 30, effectiveFrom: '2026-01-01' },
+  ]);
+
+  assert.match(chart, /Protein \(g\)/);
+  assert.match(chart, /Fiber \(g\)/);
+  assert.match(chart, /No data logged in this period · target: At least 30\.0 g/);
+  assert.doesNotMatch(chart, /Carbs \(g\)/);
+  assert.doesNotMatch(chart, /Calories \(kcal\)/);
+  assert.equal((chart.match(/nutrition-trend-card-title/g) || []).length, 2);
+});
+
+test('falls back to the no-data message when no nutrient has data or a target', () => {
+  const chart = generateNutritionSvgChart([{ date: '2026-01-01', values: {} }], []);
+  assert.match(chart, /No nutrition data in this period\./);
+  assert.doesNotMatch(chart, /<svg/);
 });
 
 test('renders a no-data message for an empty period', () => {

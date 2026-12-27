@@ -1,7 +1,10 @@
 import {
   formatNutrientValue,
+  formatNutritionTarget,
+  formatNutrientTrendVerdict,
   getNutritionTargetRevisionsForPeriod,
   NUTRIENTS,
+  summarizeNutrientTrend,
 } from './nutrition.js';
 
 function escapeSvgText(value) {
@@ -36,15 +39,50 @@ function formatAxisTick(value, step) {
   return value.toFixed(decimalPlaces).replace(/(\.\d*?)0+$/, '$1').replace(/\.$/, '');
 }
 
+function nextNiceStep(step) {
+  const niceFractions = [1, 2, 2.5, 5, 10];
+  const exponent = Math.floor(Math.log10(step));
+  const magnitude = 10 ** exponent;
+  const fraction = step / magnitude;
+  const index = niceFractions.findIndex((candidate) => Math.abs(candidate - fraction) < 1e-9);
+  if (index === -1) return getNiceStep(step * 2);
+  if (index === niceFractions.length - 1) return magnitude * 10;
+  return niceFractions[index + 1] * magnitude;
+}
+
 function getNutritionAxisTicks(values) {
-  const maxValue = Math.max(0, ...values);
-  const step = getNiceStep((maxValue || 1) / 4);
-  const max = Math.ceil((maxValue || 1) / step) * step;
-  const count = Math.round(max / step);
+  const finite = values.filter(Number.isFinite);
+  const dataMin = finite.length ? Math.min(...finite) : 0;
+  const dataMax = finite.length ? Math.max(...finite) : 1;
+  const dataSpan = dataMax - dataMin;
+  // 20% breathing room around the data, with a minimum span so flat data
+  // does not get exaggerated by an over-zoomed axis.
+  const span = Math.max(dataSpan * 1.2, dataMax * 0.2, 1);
+  const mid = (dataMin + dataMax) / 2;
+  let rawMin = mid - span / 2;
+  let rawMax = mid + span / 2;
+  if (rawMin < 0) {
+    rawMax -= rawMin;
+    rawMin = 0;
+  }
+  let step = getNiceStep(span / 3);
+  let min = 0;
+  let max = 0;
+  let count = 0;
+  // Keep labels readable at compact heights: at most ~5 intervals, bumping
+  // the step to the next nice value when rounding produced too many ticks.
+  for (let attempt = 0; attempt < 4; attempt += 1) {
+    min = Math.max(0, Math.floor(rawMin / step) * step);
+    max = Math.ceil(rawMax / step) * step;
+    count = Math.round((max - min) / step);
+    if (count <= 5) break;
+    step = nextNiceStep(step);
+  }
   return {
     step,
-    values: Array.from({ length: count + 1 }, (_, index) => index * step),
+    min,
     max,
+    values: Array.from({ length: count + 1 }, (_, index) => min + index * step),
   };
 }
 
@@ -78,82 +116,93 @@ export function generateNutritionSvgChart(days, targets) {
   if (days.length === 0) {
     return '<div class="muted-text" style="text-align: center; padding: 40px;">No nutrition data in this period.</div>';
   }
-  if (targets === undefined) return renderNutritionSvgChart(days, NUTRIENTS);
-
-  return Object.entries(classifyNutritionTargets(targets))
-    .filter(([, nutrients]) => nutrients.length)
-    .map(([title, nutrients]) => renderNutritionSvgChart(days, nutrients, title, targets))
+  const groups = targets === undefined
+    ? [['', NUTRIENTS]]
+    : Object.entries(classifyNutritionTargets(targets)).filter(([, nutrients]) => nutrients.length);
+  const html = groups
+    .map(([title, nutrients]) => renderNutritionTrendGroup(days, nutrients, title, targets || []))
     .join('');
+  return html || '<div class="muted-text" style="text-align: center; padding: 40px;">No nutrition data in this period.</div>';
 }
 
-function renderNutritionSvgChart(days, nutrients, groupTitle = '', targets = []) {
-  if (days.length === 0) {
-    return '<div class="muted-text" style="text-align: center; padding: 40px;">No nutrition data in this period.</div>';
-  }
+function renderNutritionTrendGroup(days, nutrients, groupTitle, targets) {
+  const cards = nutrients
+    .map((nutrient) => renderNutrientTrendCard(days, nutrient, targets))
+    .filter(Boolean)
+    .join('');
+  if (!cards) return '';
+  return `
+    <section class="nutrition-trend-group">
+      ${groupTitle ? `<h3 class="nutrition-trend-group-heading">${escapeSvgText(groupTitle)}</h3>` : ''}
+      <div class="nutrition-trend-grid">${cards}</div>
+    </section>
+  `;
+}
 
-  const width = 720;
-  const height = 300;
-  const padding = { top: 34, right: 68, bottom: 46, left: 68 };
+function renderNutrientTrendCard(days, nutrient, targets) {
+  const summary = summarizeNutrientTrend(days, nutrient, targets);
+  if (!summary.daysWithData && !summary.target) return '';
+  const title = `${escapeSvgText(nutrient.label)} (${escapeSvgText(nutrient.unit)})`;
+  if (!summary.daysWithData) {
+    return `
+      <div class="nutrition-trend-card nutrition-trend-card--empty">
+        <h4 class="nutrition-trend-card-title">${title}</h4>
+        <p class="nutrition-trend-no-data muted-text">No data logged in this period · target: ${escapeSvgText(formatNutritionTarget(summary.target, nutrient))}</p>
+      </div>
+    `;
+  }
+  return `
+    <div class="nutrition-trend-card">
+      <h4 class="nutrition-trend-card-title">${title}</h4>
+      ${renderNutrientTrendChart(days, nutrient, targets)}
+      <p class="nutrition-trend-verdict">${escapeSvgText(formatNutrientTrendVerdict(summary, nutrient))}</p>
+    </div>
+  `;
+}
+
+function renderNutrientTrendChart(days, nutrient, targets) {
+  const width = 360;
+  const height = 120;
+  const padding = { top: 14, right: 12, bottom: 26, left: 44 };
   const xMin = padding.left;
   const xMax = width - padding.right;
   const yMin = padding.top;
   const yMax = height - padding.bottom;
+  const color = NUTRITION_SERIES_COLORS[nutrient.id];
   const orderedDays = days.slice().sort((a, b) => a.date.localeCompare(b.date));
   const dates = orderedDays.map((day) => new Date(`${day.date}T00:00:00`));
   const minTime = dates[0].getTime();
   const maxTime = dates.at(-1).getTime();
   const timeRange = maxTime - minTime;
-  const getX = (date) => timeRange
+  const getX = (date) => (timeRange
     ? xMin + ((date.getTime() - minTime) / timeRange) * (xMax - xMin)
-    : (xMin + xMax) / 2;
+    : (xMin + xMax) / 2);
 
-  const valuesByNutrient = new Map(nutrients.map((nutrient) => [
-    nutrient.id,
-    orderedDays
-      .map((day, index) => ({
-        date: dates[index],
-        dateStr: dates[index].toLocaleDateString(undefined, { day: 'numeric', month: 'short' }),
-        value: day.values[nutrient.id],
-      }))
-      .filter((point) => typeof point.value === 'number' && Number.isFinite(point.value)),
-  ]));
+  const points = orderedDays
+    .map((day, index) => ({
+      date: dates[index],
+      dateStr: dates[index].toLocaleDateString(undefined, { day: 'numeric', month: 'short' }),
+      value: day.values[nutrient.id],
+    }))
+    .filter((point) => typeof point.value === 'number' && Number.isFinite(point.value));
+
   const chartStart = dates[0];
   const chartEnd = dates.at(-1);
-  const targetRevisions = new Map(nutrients.map((nutrient) => [
-    nutrient.id,
-    getNutritionTargetRevisionsForPeriod(targets, nutrient.id, chartStart, chartEnd),
-  ]));
-  const targetValues = (nutrientId) => {
-    return (targetRevisions.get(nutrientId) || []).flatMap((target) => (
-      target.type === 'range'
-        ? [target.minValue, target.maxValue]
-        : [target.value]
-    )).filter(Number.isFinite);
-  };
-  const caloriesTicks = getNutritionAxisTicks([
-    ...(valuesByNutrient.get('calories') || []).map((point) => point.value),
-    ...targetValues('calories'),
-  ]);
-  const gramsTicks = getNutritionAxisTicks(
-    [
-      ...nutrients.filter((nutrient) => nutrient.id !== 'calories')
-        .flatMap((nutrient) => valuesByNutrient.get(nutrient.id).map((point) => point.value)),
-      ...nutrients.filter((nutrient) => nutrient.id !== 'calories')
-        .flatMap((nutrient) => targetValues(nutrient.id)),
-    ]
-  );
-  const getY = (value, axis) => yMax - (value / axis.max) * (yMax - yMin);
-  const yGridHtml = caloriesTicks.values.map((value) => {
-    const y = getY(value, caloriesTicks);
+  const revisions = getNutritionTargetRevisionsForPeriod(targets, nutrient.id, chartStart, chartEnd)
+    .slice()
+    .sort((a, b) => String(a.effectiveFrom).localeCompare(String(b.effectiveFrom)));
+  const targetValues = revisions.flatMap((target) => (
+    target.type === 'range' ? [target.minValue, target.maxValue] : [target.value]
+  )).filter(Number.isFinite);
+
+  const ticks = getNutritionAxisTicks([...points.map((point) => point.value), ...targetValues]);
+  const getY = (value) => yMax - ((value - ticks.min) / (ticks.max - ticks.min || 1)) * (yMax - yMin);
+
+  const yGridHtml = ticks.values.map((value) => {
+    const y = getY(value);
     return `
       <line x1="${xMin}" y1="${y}" x2="${xMax}" y2="${y}" stroke="var(--border, #cbd5e1)" stroke-dasharray="2,4" opacity="0.4" />
-      <text x="${xMin - 10}" y="${y + 4}" font-size="10" fill="var(--muted, #64748b)" text-anchor="end">${formatAxisTick(value, caloriesTicks.step)}</text>
-    `;
-  }).join('');
-  const gramsAxisHtml = gramsTicks.values.map((value) => {
-    const y = getY(value, gramsTicks);
-    return `
-      <text x="${xMax + 8}" y="${y + 4}" font-size="10" fill="var(--muted, #64748b)" text-anchor="start">${formatAxisTick(value, gramsTicks.step)}</text>
+      <text x="${xMin - 6}" y="${y + 4}" font-size="10" fill="var(--muted, #64748b)" text-anchor="end">${formatAxisTick(value, ticks.step)}</text>
     `;
   }).join('');
 
@@ -163,95 +212,70 @@ function renderNutritionSvgChart(days, nutrients, groupTitle = '', targets = [])
     const x = getX(dates[index]);
     return `
       <line x1="${x}" y1="${yMin}" x2="${x}" y2="${yMax}" stroke="var(--border, #cbd5e1)" stroke-dasharray="2,4" opacity="0.4" />
-      <text x="${x}" y="${yMax + 18}" font-size="10" fill="var(--muted, #64748b)" text-anchor="middle">${dates[index].toLocaleDateString(undefined, { day: 'numeric', month: 'short' })}</text>
+      <text x="${x}" y="${yMax + 16}" font-size="10" fill="var(--muted, #64748b)" text-anchor="middle">${dates[index].toLocaleDateString(undefined, { day: 'numeric', month: 'short' })}</text>
     `;
   }).join('');
 
-  const seriesHtml = nutrients.map((nutrient) => {
-    const points = valuesByNutrient.get(nutrient.id);
-    if (!points.length) return '';
-    const axis = nutrient.id === 'calories' ? caloriesTicks : gramsTicks;
-    const color = NUTRITION_SERIES_COLORS[nutrient.id];
-    const path = points.map((point, index) => (
-      `${index === 0 ? 'M' : 'L'} ${getX(point.date)} ${getY(point.value, axis)}`
-    )).join(' ');
-    const marks = points.map((point) => {
-      const x = getX(point.date);
-      const y = getY(point.value, axis);
-      const label = `${point.dateStr}: ${nutrient.label} ${formatNutrientValue(point.value, nutrient)}`;
-      const tooltipWidth = Math.min(width - 16, Math.max(96, label.length * 6 + 16));
-      const tooltipX = Math.max(
-        tooltipWidth / 2 + 8,
-        Math.min(width - tooltipWidth / 2 - 8, x)
-      );
-      const tooltipY = y > 58 ? y - 4 : y + 34;
-      return `<g class="chart-point nutrition-chart-point" tabindex="0" role="img" aria-label="${escapeSvgText(label)}">
-        <circle class="chart-mark" cx="${x}" cy="${y}" r="4" fill="${color}" stroke="white" stroke-width="1">
-          <title>${escapeSvgText(label)}</title>
-        </circle>
-        <circle class="chart-point-hit-area" cx="${x}" cy="${y}" r="12" />
-        <g class="chart-tooltip" transform="translate(${tooltipX} ${tooltipY})" aria-hidden="true">
-          <rect x="${-tooltipWidth / 2}" y="-26" width="${tooltipWidth}" height="22" rx="5" />
-          <text x="0" y="-11" text-anchor="middle">${escapeSvgText(label)}</text>
-        </g>
-      </g>`;
-    }).join('');
+  const targetHtml = revisions.map((target, index) => {
+    const effectiveDate = new Date(`${target.effectiveFrom}T00:00:00`);
+    const nextEffectiveDate = revisions[index + 1]
+      ? new Date(`${revisions[index + 1].effectiveFrom}T00:00:00`)
+      : chartEnd;
+    const segmentStart = effectiveDate < chartStart ? chartStart : effectiveDate;
+    const segmentEnd = nextEffectiveDate > chartEnd ? chartEnd : nextEffectiveDate;
+    if (segmentEnd < segmentStart) return '';
+    const segmentX = chartStart.getTime() === chartEnd.getTime() ? xMin : getX(segmentStart);
+    const segmentEndX = chartStart.getTime() === chartEnd.getTime() ? xMax : getX(segmentEnd);
+    const segmentWidth = Math.max(0, segmentEndX - segmentX);
+    if (target.type === 'range') {
+      if (!Number.isFinite(target.minValue) || !Number.isFinite(target.maxValue)) return '';
+      const top = getY(target.maxValue);
+      const bottom = getY(target.minValue);
+      return `
+        <rect x="${segmentX}" y="${top}" width="${segmentWidth}" height="${bottom - top}" fill="${color}" opacity="0.10" />
+        <line x1="${segmentX}" y1="${top}" x2="${segmentEndX}" y2="${top}" stroke="${color}" stroke-width="1.5" stroke-dasharray="5,4" opacity="0.8" />
+        <line x1="${segmentX}" y1="${bottom}" x2="${segmentEndX}" y2="${bottom}" stroke="${color}" stroke-width="1.5" stroke-dasharray="5,4" opacity="0.8" />
+      `;
+    }
+    if (!Number.isFinite(target.value)) return '';
+    const y = getY(target.value);
+    return `<line x1="${segmentX}" y1="${y}" x2="${segmentEndX}" y2="${y}" stroke="${color}" stroke-width="1.5" stroke-dasharray="5,4" opacity="0.8">
+      <title>${escapeSvgText(nutrient.label)} target: ${target.value}</title>
+    </line>`;
+  }).join('');
 
-    return `<path d="${path}" fill="none" stroke="${color}" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" />${marks}`;
+  const path = points.map((point, index) => (
+    `${index === 0 ? 'M' : 'L'} ${getX(point.date)} ${getY(point.value)}`
+  )).join(' ');
+  const marks = points.map((point) => {
+    const x = getX(point.date);
+    const y = getY(point.value);
+    const label = `${point.dateStr}: ${nutrient.label} ${formatNutrientValue(point.value, nutrient)}`;
+    const tooltipWidth = Math.min(width - 16, Math.max(96, label.length * 6 + 16));
+    const tooltipX = Math.max(
+      tooltipWidth / 2 + 8,
+      Math.min(width - tooltipWidth / 2 - 8, x)
+    );
+    const tooltipY = y > 40 ? y - 4 : y + 34;
+    return `<g class="chart-point nutrition-chart-point" tabindex="0" role="img" aria-label="${escapeSvgText(label)}">
+      <circle class="chart-mark" cx="${x}" cy="${y}" r="4" fill="${color}" stroke="white" stroke-width="1">
+        <title>${escapeSvgText(label)}</title>
+      </circle>
+      <circle class="chart-point-hit-area" cx="${x}" cy="${y}" r="12" />
+      <g class="chart-tooltip" transform="translate(${tooltipX} ${tooltipY})" aria-hidden="true">
+        <rect x="${-tooltipWidth / 2}" y="-26" width="${tooltipWidth}" height="22" rx="5" />
+        <text x="0" y="-11" text-anchor="middle">${escapeSvgText(label)}</text>
+      </g>
+    </g>`;
   }).join('');
-  const targetHtml = nutrients.map((nutrient) => {
-    const revisions = (targetRevisions.get(nutrient.id) || [])
-      .slice()
-      .sort((a, b) => String(a.effectiveFrom).localeCompare(String(b.effectiveFrom)));
-    if (!revisions.length) return '';
-    const axis = nutrient.id === 'calories' ? caloriesTicks : gramsTicks;
-    const color = NUTRITION_SERIES_COLORS[nutrient.id];
-    return revisions.map((target, index) => {
-      const effectiveDate = new Date(`${target.effectiveFrom}T00:00:00`);
-      const nextEffectiveDate = revisions[index + 1]
-        ? new Date(`${revisions[index + 1].effectiveFrom}T00:00:00`)
-        : chartEnd;
-      const segmentStart = effectiveDate < chartStart ? chartStart : effectiveDate;
-      const segmentEnd = nextEffectiveDate > chartEnd ? chartEnd : nextEffectiveDate;
-      if (segmentEnd < segmentStart) return '';
-      const segmentX = chartStart.getTime() === chartEnd.getTime() ? xMin : getX(segmentStart);
-      const segmentEndX = chartStart.getTime() === chartEnd.getTime() ? xMax : getX(segmentEnd);
-      const width = Math.max(0, segmentEndX - segmentX);
-      if (target.type === 'range') {
-        const top = getY(target.maxValue, axis);
-        const bottom = getY(target.minValue, axis);
-        return `
-          <rect x="${segmentX}" y="${top}" width="${width}" height="${bottom - top}" fill="${color}" opacity="0.10" />
-          <line x1="${segmentX}" y1="${top}" x2="${segmentEndX}" y2="${top}" stroke="${color}" stroke-width="1.5" stroke-dasharray="5,4" opacity="0.8" />
-          <line x1="${segmentX}" y1="${bottom}" x2="${segmentEndX}" y2="${bottom}" stroke="${color}" stroke-width="1.5" stroke-dasharray="5,4" opacity="0.8" />
-        `;
-      }
-      const y = getY(target.value, axis);
-      return `<line x1="${segmentX}" y1="${y}" x2="${segmentEndX}" y2="${y}" stroke="${color}" stroke-width="1.5" stroke-dasharray="5,4" opacity="0.8">
-        <title>${escapeSvgText(nutrient.label)} target: ${target.value}</title>
-      </line>`;
-    }).join('');
-  }).join('');
-  const legendHtml = nutrients.map((nutrient) => `
-    <span class="nutrition-chart-legend-item" role="listitem">
-      <span class="nutrition-chart-legend-swatch" style="background: ${NUTRITION_SERIES_COLORS[nutrient.id]};"></span>
-      ${escapeSvgText(nutrient.label)}
-    </span>
-  `).join('');
 
   return `
-    ${groupTitle ? `<h3 class="nutrition-trend-group-heading">${escapeSvgText(groupTitle)}</h3>` : ''}
-    <div class="nutrition-chart-summary muted-text">${orderedDays.length} days plotted</div>
-    <div class="nutrition-chart-legend" role="list" aria-label="Nutrient series">${legendHtml}</div>
-    <svg width="100%" height="${height}" viewBox="0 0 ${width} ${height}" style="display: block; overflow: visible;" aria-labelledby="nutrition-chart-title">
-      <title id="nutrition-chart-title">Daily nutrition trends with calories on the left axis and grams on the right axis</title>
+    <svg width="100%" height="${height}" viewBox="0 0 ${width} ${height}" style="display: block; overflow: visible;" role="img" aria-label="${escapeSvgText(nutrient.label)} trend in ${escapeSvgText(nutrient.unit)}">
       ${yGridHtml}
-      ${gramsAxisHtml}
       ${xGridHtml}
-      <text x="18" y="${(yMin + yMax) / 2}" transform="rotate(-90 18 ${(yMin + yMax) / 2})" font-size="10" fill="var(--muted, #64748b)" text-anchor="middle">Calories (kcal)</text>
-      <text x="${width - 10}" y="${(yMin + yMax) / 2}" transform="rotate(90 ${width - 10} ${(yMin + yMax) / 2})" font-size="10" fill="var(--muted, #64748b)" text-anchor="middle">Grams (g)</text>
       ${targetHtml}
-      ${seriesHtml}
+      <path d="${path}" fill="none" stroke="${color}" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" />
+      ${marks}
     </svg>
   `;
 }

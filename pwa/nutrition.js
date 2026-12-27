@@ -179,6 +179,79 @@ export function getNutritionTargetRevisionsForPeriod(targets, nutrientId, startD
   return initial ? [initial, ...revisions.filter((target) => target.effectiveFrom !== initial.effectiveFrom)] : revisions;
 }
 
+export function summarizeNutrientTrend(days, nutrient, targets) {
+  const orderedDays = (days || []).slice().sort((a, b) => String(a.date).localeCompare(String(b.date)));
+  const values = [];
+  let metDays = 0;
+  let daysWithTarget = 0;
+  orderedDays.forEach((day) => {
+    const value = day.values?.[nutrient.id];
+    if (typeof value !== 'number' || !Number.isFinite(value)) return;
+    values.push(value);
+    const target = getEffectiveNutritionTarget(targets, nutrient.id, day.date);
+    if (!target) return;
+    daysWithTarget += 1;
+    const met = target.type === 'minimum'
+      ? value >= target.value
+      : target.type === 'maximum'
+        ? value <= target.value
+        : target.type === 'range'
+          ? value >= target.minValue && value <= target.maxValue
+          : false;
+    if (met) metDays += 1;
+  });
+  const lastDay = orderedDays.at(-1);
+  return {
+    daysWithData: values.length,
+    average: values.length ? values.reduce((total, value) => total + value, 0) / values.length : null,
+    metDays,
+    daysWithTarget,
+    target: lastDay ? getEffectiveNutritionTarget(targets, nutrient.id, lastDay.date) : null,
+  };
+}
+
+export function formatNutrientTrendVerdict(summary, nutrient) {
+  if (!summary.daysWithData || summary.average === null) return '';
+  const round = (value) => Number(value.toFixed(nutrient.decimals));
+  const num = (value) => Number(value).toFixed(nutrient.decimals);
+  const average = round(summary.average);
+  const avgText = `Avg ${formatNutrientValue(summary.average, nutrient)}/day`;
+  const target = summary.target;
+  if (!target || !['minimum', 'maximum', 'range'].includes(target.type)) {
+    return `${avgText} · no target set`;
+  }
+  const metLabel = { minimum: 'met on', maximum: 'within limit on', range: 'in range on' }[target.type];
+  const metText = summary.daysWithTarget > 0
+    ? ` · ${metLabel} ${summary.metDays} of ${summary.daysWithTarget} ${summary.daysWithTarget === 1 ? 'day' : 'days'}`
+    : '';
+  if (target.type === 'minimum') {
+    const delta = round(target.value - average);
+    const deltaText = delta > 0
+      ? ` — ${formatNutrientValue(delta, nutrient)} short`
+      : delta < 0
+        ? ` — ${formatNutrientValue(-delta, nutrient)} above`
+        : ' — on target';
+    return `${avgText} vs ≥ ${formatNutrientValue(target.value, nutrient)}${deltaText}${metText}`;
+  }
+  if (target.type === 'maximum') {
+    const delta = round(average - target.value);
+    const deltaText = delta > 0
+      ? ` — ${formatNutrientValue(delta, nutrient)} over`
+      : delta < 0
+        ? ` — ${formatNutrientValue(-delta, nutrient)} under`
+        : ' — on target';
+    return `${avgText} vs ≤ ${formatNutrientValue(target.value, nutrient)}${deltaText}${metText}`;
+  }
+  const rangeText = `${num(target.minValue)}–${num(target.maxValue)} ${nutrient.unit}`;
+  if (average < round(target.minValue)) {
+    return `${avgText} vs ${rangeText} — ${formatNutrientValue(round(target.minValue - average), nutrient)} below range${metText}`;
+  }
+  if (average > round(target.maxValue)) {
+    return `${avgText} vs ${rangeText} — ${formatNutrientValue(round(average - target.maxValue), nutrient)} above range${metText}`;
+  }
+  return `${avgText} vs ${rangeText}${metText}`;
+}
+
 export function filterNutritionDaysForPeriod(days, period, maxDate = new Date()) {
   const startDate = getStartDateForPeriod(period, maxDate);
   startDate.setHours(0, 0, 0, 0);

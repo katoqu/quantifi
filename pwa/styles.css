@@ -2178,37 +2178,42 @@ main {
   margin: 12px 0;
 }
 
-.nutrition-chart-summary {
-  margin-bottom: 8px;
-  font-size: 0.85rem;
-  text-align: right;
+.nutrition-trend-group {
+  margin-bottom: 14px;
 }
 
 .nutrition-trend-group-heading {
-  margin: 18px 0 4px;
+  margin: 12px 0 6px;
   font-size: 0.95rem;
 }
 
-.nutrition-chart-legend {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: center;
-  gap: 6px 14px;
-  margin: 8px 0 12px;
+.nutrition-trend-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+  gap: 10px;
+}
+
+.nutrition-trend-card {
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  padding: 8px 10px;
+  background: var(--surface);
+}
+
+.nutrition-trend-card-title {
+  margin: 0 0 4px;
+  font-size: 0.95rem;
+}
+
+.nutrition-trend-verdict {
+  margin: 4px 0 0;
   font-size: 0.8rem;
+  color: var(--text-secondary);
 }
 
-.nutrition-chart-legend-item {
-  display: inline-flex;
-  align-items: center;
-  gap: 5px;
-  white-space: nowrap;
-}
-
-.nutrition-chart-legend-swatch {
-  width: 10px;
-  height: 10px;
-  border-radius: 50%;
+.nutrition-trend-no-data {
+  margin: 8px 0;
+  font-size: 0.85rem;
 }
 
 /* Dark Mode support variables & styles */
