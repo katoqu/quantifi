@@ -52,6 +52,7 @@ import {
 import { generateComparisonSvgChart, generateNutritionSvgChart, generateSvgChart, renderSparkline } from './chart.js';
 import { mountStrengthSetEditor, normalizeStrengthSet } from './strength-set-editor.js';
 import { icon } from './icons.js';
+import { renderActionCard } from './action-card.js';
 import { computeHeadline, headlineOptions, headlineSeriesValue, preferredAggregate, resolveLoadRole, strengthAggregateOptions } from './strength-metric.js';
 import { renderMetricPicker, setMetricPickerOpen } from './metric-picker.js';
 import {
@@ -1245,9 +1246,6 @@ async function renderHome() {
     }
 
     const latestValueStr = latestLabel !== '—' ? `${latestLabel}${suffix}` : '';
-    const secondaryValueStr = latestValueStr && secondaryLabel
-      ? `<span class="metric-value-secondary">${secondaryLabel}</span>`
-      : '';
     const lastDateStr = latest ? new Date(latest.recordedAt).toLocaleDateString(undefined, { day: 'numeric', month: 'short' }) : '';
 
     let targetHtml = '';
@@ -1269,33 +1267,36 @@ async function renderHome() {
       rangeEnd: metric.rangeEnd,
     });
 
-    return `
-      <div class="overview-card${metric.nutritionId ? ' overview-card--nutrition' : ''}" data-metric-id="${metric.id}">
-        <div class="overview-title-row">
-          <div class="title-left">
-            <span class="overview-cat${metric.nutritionId ? ' nutrition-card-badge' : ''}">${metric.nutritionId ? 'Nutrition' : safeCatName}</span>
-            <span class="overview-name" title="${safeMName}">${metric.isArchived ? '# ' : ''}${safeMName}</span>
-            ${metric.isArchived ? '<span class="archived-metric-badge">Archived</span>' : ''}
-          </div>
-          <div class="title-right">
-            ${latestValueStr ? `<span class="metric-value">${latestValueStr}</span>${secondaryValueStr}` : ''}
-            ${lastDateStr ? `<span class="metric-date">${lastDateStr}</span>` : ''}
-          </div>
-        </div>
-        ${nutritionTargetHtml}
-        <div class="overview-spark-wrap">
-          ${targetHtml}
-          ${sparkSvg}
-        </div>
-        <div class="card-pills">
-          ${metric.isArchived ? '' : `<button class="card-pill" data-action="${metric.nutritionId ? 'nutrition' : 'add'}" data-id="${metric.id}" title="${metric.nutritionId ? 'Add daily nutrition' : 'Add Entry'}" aria-label="${metric.nutritionId ? 'Add daily nutrition' : 'Add Entry'}">${icon('plus')}</button>`}
-          <button class="card-pill" data-action="${metric.metricKind === 'strength_session' ? 'last-session' : 'metric-info'}" data-id="${metric.id}" title="${metric.metricKind === 'strength_session' ? 'Last session and metric info' : 'Metric info'}" aria-label="${metric.metricKind === 'strength_session' ? 'Last session and metric info' : 'Metric info'}">${icon('info')}</button>
-          <button class="card-pill" data-action="stats" data-id="${metric.id}" title="View Stats" aria-label="View Stats">${icon('chart')}</button>
-          ${metric.nutritionId ? '' : `<button class="card-pill" data-action="settings" data-id="${metric.id}" title="Edit Metric" aria-label="Edit Metric">${icon('pencil')}</button>
-          <button class="card-pill" data-action="edit-entries" data-id="${metric.id}" title="Edit Entries" aria-label="Edit Entries">${icon('table')}</button>`}
-        </div>
-      </div>
-    `;
+    const cardActions = [
+      metric.isArchived ? '' : `<button class="card-pill" data-action="${metric.nutritionId ? 'nutrition' : 'add'}" data-id="${metric.id}" title="${metric.nutritionId ? 'Add daily nutrition' : 'Add Entry'}" aria-label="${metric.nutritionId ? 'Add daily nutrition' : 'Add Entry'}">${icon('plus')}</button>`,
+      `<button class="card-pill" data-action="${metric.metricKind === 'strength_session' ? 'last-session' : 'metric-info'}" data-id="${metric.id}" title="${metric.metricKind === 'strength_session' ? 'Last session and metric info' : 'Metric info'}" aria-label="${metric.metricKind === 'strength_session' ? 'Last session and metric info' : 'Metric info'}">${icon('info')}</button>`,
+      `<button class="card-pill" data-action="stats" data-id="${metric.id}" title="View Stats" aria-label="View Stats">${icon('chart')}</button>`,
+      metric.nutritionId ? '' : `<button class="card-pill" data-action="settings" data-id="${metric.id}" title="Edit Metric" aria-label="Edit Metric">${icon('pencil')}</button>`,
+      metric.nutritionId ? '' : `<button class="card-pill" data-action="edit-entries" data-id="${metric.id}" title="Edit Entries" aria-label="Edit Entries">${icon('table')}</button>`,
+    ].filter(Boolean).join('');
+
+    const cardContent = [
+      nutritionTargetHtml,
+      `<div class="overview-spark-wrap">${targetHtml}${sparkSvg}</div>`,
+    ].filter(Boolean).join('');
+
+    return renderActionCard({
+      badge: metric.nutritionId ? 'Nutrition' : safeCatName,
+      badgeVariant: metric.nutritionId ? 'nutrition' : undefined,
+      title: `${metric.isArchived ? '# ' : ''}${safeMName}`,
+      subtitle: metric.isArchived ? 'Archived' : undefined,
+      meta: {
+        value: latestValueStr || undefined,
+        secondary: latestValueStr && secondaryLabel ? secondaryLabel : undefined,
+        date: lastDateStr || undefined,
+      },
+      actions: cardActions,
+      actionsPosition: 'bottom',
+      content: cardContent,
+      modifiers: metric.nutritionId ? ['action-card--nutrition'] : [],
+      attributes: { 'data-metric-id': metric.id },
+      tag: 'div',
+    });
   });
 
   const metricCardsById = new Map(

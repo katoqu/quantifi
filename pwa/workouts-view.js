@@ -4,6 +4,7 @@ import { summarizeWorkoutBlock, validateWorkoutPlan } from './workout-model.js';
 import { findWorkoutMetricMatches, parseWorkoutImportJson } from './workout-import.js';
 import { renderBackButton, renderButton, renderIconButton } from './ui-buttons.js';
 import { icon } from './icons.js';
+import { renderActionCard } from './action-card.js';
 import { resolveLoadRole } from './strength-metric.js';
 import {
   acquireHoldWakeLock,
@@ -347,27 +348,38 @@ export function mountWorkoutsView(root, {
         const direction = outcome.direction === 'increase' ? 'increase' : 'decrease';
         return `<li>${escapeHtml(metric?.name || 'Archived metric')}: aim to ${direction}</li>`;
       }).join('');
-      return `
-        <article class="panel">
-          <div class="workout-card-primary-actions">
-            <button type="button" class="primary" data-plan-action="start" data-plan-id="${escapeHtml(plan.id)}" ${canStart ? '' : 'disabled'}>Start <strong>${escapeHtml(plan.name)}</strong></button>
-            <button type="button" class="secondary compact-icon-button" data-plan-action="edit" data-plan-id="${escapeHtml(plan.id)}" aria-label="Edit ${escapeHtml(plan.name)}" title="Edit workout">${icon('pencil', 16)}</button>
-            <button type="button" class="secondary compact-icon-button" data-plan-action="archive" data-plan-id="${escapeHtml(plan.id)}" aria-label="Archive ${escapeHtml(plan.name)}" title="Archive workout">${icon('archive', 16)}</button>
-            <div class="workout-card-menu">
-              <button type="button" class="card-pill" data-workout-menu-toggle data-plan-id="${escapeHtml(plan.id)}" aria-expanded="false" aria-label="Actions for ${escapeHtml(plan.name)}">${icon('dots', 16)}</button>
-              <div class="workout-card-menu-list hidden" data-workout-menu data-plan-id="${escapeHtml(plan.id)}">
-                <button type="button" data-workout-menu-action="copy-json">Copy JSON</button>
-                <button type="button" data-workout-menu-action="review">Review</button>
-                <button type="button" data-workout-menu-action="history">History</button>
-                <button type="button" data-workout-menu-action="move-up" ${planIndex === 0 ? 'disabled' : ''}>Move up</button>
-                <button type="button" data-workout-menu-action="move-down" ${planIndex === activePlans.length - 1 ? 'disabled' : ''}>Move down</button>
-              </div>
-            </div>
+      const actions = [
+        `<button type="button" class="secondary compact-icon-button" data-plan-action="edit" data-plan-id="${escapeHtml(plan.id)}" aria-label="Edit ${escapeHtml(plan.name)}" title="Edit workout">${icon('pencil', 16)}</button>`,
+        `<button type="button" class="secondary compact-icon-button" data-plan-action="archive" data-plan-id="${escapeHtml(plan.id)}" aria-label="Archive ${escapeHtml(plan.name)}" title="Archive workout">${icon('archive', 16)}</button>`,
+        `<div class="workout-card-menu">
+          <button type="button" class="card-pill" data-workout-menu-toggle data-plan-id="${escapeHtml(plan.id)}" aria-expanded="false" aria-label="Actions for ${escapeHtml(plan.name)}">${icon('dots', 16)}</button>
+          <div class="workout-card-menu-list hidden" data-workout-menu data-plan-id="${escapeHtml(plan.id)}">
+            <button type="button" data-workout-menu-action="copy-json">Copy JSON</button>
+            <button type="button" data-workout-menu-action="review">Review</button>
+            <button type="button" data-workout-menu-action="history">History</button>
+            <button type="button" data-workout-menu-action="move-up" ${planIndex === 0 ? 'disabled' : ''}>Move up</button>
+            <button type="button" data-workout-menu-action="move-down" ${planIndex === activePlans.length - 1 ? 'disabled' : ''}>Move down</button>
           </div>
-          <ol>${exerciseLabels}</ol>
-          ${outcomeLabels ? `<p><strong>Outcomes to follow</strong></p><ul>${outcomeLabels}</ul>` : ''}
-        </article>
-      `;
+        </div>`,
+      ].join('');
+
+      const content = [
+        `<ol>${exerciseLabels}</ol>`,
+        outcomeLabels ? `<p><strong>Outcomes to follow</strong></p><ul>${outcomeLabels}</ul>` : '',
+      ].filter(Boolean).join('');
+
+      return renderActionCard({
+        title: plan.name,
+        titleAction: {
+          attributes: { 'data-plan-action': 'start', 'data-plan-id': plan.id },
+          disabled: !canStart,
+        },
+        subtitle: `${plan.exercises.length} exercise${plan.exercises.length === 1 ? '' : 's'}`,
+        actions,
+        actionsPosition: 'inline',
+        content,
+        modifiers: ['workout-card'],
+      });
     }).join('');
     if (planSection === 'create') {
       return `

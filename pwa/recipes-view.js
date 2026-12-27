@@ -13,6 +13,7 @@ import {
 import { matchesRecipeSearch } from './recipe-search.js';
 import { renderBackButton, renderButton } from './ui-buttons.js';
 import { icon } from './icons.js';
+import { renderActionCard } from './action-card.js';
 import { mountRecipesSettingsView } from './recipes-settings-view.js';
 
 const escapeHtml = (value) => String(value ?? '').replace(/[&<>"']/g, (character) => ({
@@ -140,21 +141,28 @@ export function mountRecipesView(root, { listRecipes, saveRecipe, deleteRecipe }
 
   const renderRecipeCards = (query = '') => {
     const filteredRecipes = recipes.filter((recipe) => matchesRecipeSearch(recipe, query));
-    const recipeCards = filteredRecipes.map((recipe) => `
-      <article class="panel recipe-card">
-        <div class="recipe-card-actions">
-          <button type="button" class="primary recipe-cook-button" data-open-recipe="${escapeHtml(recipe.id)}">
-            Cook <strong>${escapeHtml(recipe.name)}</strong>
-          </button>
-          <button type="button" class="secondary recipe-copy-button compact-icon-button" data-copy-recipe="${escapeHtml(recipe.id)}" aria-label="Copy ${escapeHtml(recipe.name)} JSON" title="Copy recipe JSON">${icon('copy', 16)}</button>
-          <button type="button" class="secondary compact-icon-button" data-edit-recipe="${escapeHtml(recipe.id)}" aria-label="Edit ${escapeHtml(recipe.name)}" title="Edit recipe">${icon('pencil', 16)}</button>
-          <button type="button" class="secondary compact-icon-button" data-delete-recipe="${escapeHtml(recipe.id)}" aria-label="Delete ${escapeHtml(recipe.name)}" title="Delete recipe">${icon('trash', 16)}</button>
-        </div>
-        <p class="muted-text recipe-yield">${escapeHtml(yieldLabel(recipe))}</p>
-        ${recipe.tags?.length ? `<p>${recipe.tags.map((tag) => `<span class="recipe-tag">${escapeHtml(tag)}</span>`).join('')}</p>` : ''}
-        ${recipe.description ? `<p>${escapeHtml(recipe.description)}</p>` : ''}
-      </article>
-    `).join('');
+    const recipeCards = filteredRecipes.map((recipe) => {
+      const actions = [
+        `<button type="button" class="secondary compact-icon-button" data-copy-recipe="${escapeHtml(recipe.id)}" aria-label="Copy ${escapeHtml(recipe.name)} JSON" title="Copy recipe JSON">${icon('copy', 16)}</button>`,
+        `<button type="button" class="secondary compact-icon-button" data-edit-recipe="${escapeHtml(recipe.id)}" aria-label="Edit ${escapeHtml(recipe.name)}" title="Edit recipe">${icon('pencil', 16)}</button>`,
+        `<button type="button" class="secondary compact-icon-button" data-delete-recipe="${escapeHtml(recipe.id)}" aria-label="Delete ${escapeHtml(recipe.name)}" title="Delete recipe">${icon('trash', 16)}</button>`,
+      ].join('');
+
+      const content = [
+        recipe.tags?.length ? `<p>${recipe.tags.map((tag) => `<span class="recipe-tag">${escapeHtml(tag)}</span>`).join('')}</p>` : '',
+        recipe.description ? `<p>${escapeHtml(recipe.description)}</p>` : '',
+      ].filter(Boolean).join('');
+
+      return renderActionCard({
+        title: recipe.name,
+        titleAction: { attributes: { 'data-open-recipe': recipe.id } },
+        subtitle: yieldLabel(recipe),
+        actions,
+        actionsPosition: 'inline',
+        content,
+        modifiers: ['recipe-card'],
+      });
+    }).join('');
     root.querySelector('#recipeList').innerHTML = recipeCards
       || `<p class="muted-text">${query ? 'No matching recipes.' : 'No recipes yet. Import one to get started.'}</p>`;
   };

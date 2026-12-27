@@ -113,10 +113,6 @@ button:hover { filter: brightness(0.98); }
   margin-top: 10px;
 }
 
-.recipe-card h3 {
-  margin: 0 0 4px;
-}
-
 .recipe-tag {
   display: inline-block;
   margin-right: 6px;
@@ -157,13 +153,6 @@ button:hover { filter: brightness(0.98); }
   margin-top: 6px;
 }
 
-.recipe-cook-button {
-  flex: 1 1 auto;
-  min-width: 0;
-  text-align: left;
-  white-space: normal;
-}
-
 .recipe-export-button {
   width: 100%;
   margin-top: 8px;
@@ -187,10 +176,6 @@ button:hover { filter: brightness(0.98); }
 
 .recipe-delete-list {
   margin-top: 12px;
-}
-
-.recipe-card .recipe-yield {
-  margin: 10px 0 4px;
 }
 
 .recipe-yield-controls {
@@ -287,23 +272,6 @@ button:hover { filter: brightness(0.98); }
   }
 }
 
-.recipe-card-actions {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-}
-
-.book-card-actions {
-  align-items: center;
-}
-
-.book-card-title {
-  flex: 1 1 auto;
-  min-width: 0;
-  margin: 0;
-  overflow-wrap: anywhere;
-}
-
 .pills-container {
   display: flex;
   gap: 8px;
@@ -361,6 +329,212 @@ button:hover { filter: brightness(0.98); }
   padding: 10px;
   margin-bottom: 8px;
   box-shadow: 0 8px 20px rgba(15, 23, 42, 0.05);
+}
+
+/* === Harmonized Action Card === */
+/* Shared structure: header → actions → flexible content */
+
+.action-card {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 16px;
+  padding: 14px;
+  box-shadow: 0 4px 12px rgba(15, 23, 42, 0.04);
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  transition: transform 0.2s ease, box-shadow 0.2s ease;
+  position: relative;
+}
+
+.action-card:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 8px 24px rgba(15, 23, 42, 0.08);
+}
+
+.action-card--nutrition {
+  border-left: 3px solid #0f766e;
+}
+
+.action-card-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 8px;
+}
+
+.action-card-header--inline-actions {
+  align-items: center;
+  flex-wrap: wrap;
+}
+
+.action-card-header--inline-actions .action-card-actions {
+  flex-shrink: 0;
+  margin-left: auto;
+}
+
+.action-card-title-group {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  min-width: 0;
+  flex: 1;
+}
+
+.action-card-badge {
+  display: inline-flex;
+  align-items: center;
+  font-size: 0.68rem;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: #c5221f;
+  width: fit-content;
+}
+
+.action-card-badge--nutrition {
+  border-radius: 999px;
+  padding: 2px 8px;
+  color: #0f766e;
+  background: rgba(15, 118, 110, 0.1);
+  letter-spacing: 0.04em;
+}
+
+.action-card-badge--archived {
+  border-radius: 999px;
+  padding: 2px 8px;
+  color: var(--muted);
+  background: var(--bg);
+  font-size: 0.65rem;
+}
+
+.action-card-title {
+  display: block;
+  font-size: 0.95rem;
+  font-weight: 700;
+  color: var(--text);
+  margin: 0;
+  line-height: 1.3;
+  overflow-wrap: anywhere;
+}
+
+/* Clickable title as primary action (recipes, workouts) */
+.action-card-title-button {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  width: 100%;
+  text-align: left;
+  background: none;
+  border: none;
+  padding: 0;
+  margin: 0;
+  font: inherit;
+  font-size: 0.95rem;
+  font-weight: 700;
+  color: var(--text);
+  line-height: 1.3;
+  cursor: pointer;
+}
+
+.action-card-title-button .title-button-text {
+  overflow: hidden;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  text-overflow: ellipsis;
+}
+
+.action-card-title-button .title-button-chevron {
+  flex-shrink: 0;
+  color: var(--muted);
+  font-size: 1.1rem;
+  line-height: 1;
+  transition: transform 0.15s ease, color 0.15s ease;
+}
+
+.action-card-title-button:hover .title-button-text {
+  color: var(--primary);
+  text-decoration: underline;
+  text-decoration-thickness: 1px;
+  text-underline-offset: 2px;
+}
+
+.action-card-title-button:hover .title-button-chevron {
+  color: var(--primary);
+  transform: translateX(2px);
+}
+
+.action-card-title-button:active {
+  transform: scale(0.98);
+}
+
+.action-card-title-button:disabled {
+  cursor: default;
+  color: var(--muted);
+}
+
+.action-card-title-button:disabled .title-button-chevron {
+  display: none;
+}
+
+.action-card-title-button:disabled:hover .title-button-text {
+  text-decoration: none;
+  color: var(--muted);
+}
+
+.action-card-subtitle {
+  font-size: 0.8rem;
+  color: var(--muted);
+  margin: 0;
+  line-height: 1.4;
+}
+
+.action-card-meta {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 2px;
+  flex-shrink: 0;
+  text-align: right;
+}
+
+.action-card-meta-value {
+  font-weight: 700;
+  font-size: 0.85rem;
+  color: var(--text);
+}
+
+.action-card-meta-secondary {
+  font-size: 0.75rem;
+  color: var(--muted);
+}
+
+.action-card-meta-date {
+  font-size: 0.7rem;
+  color: var(--muted);
+}
+
+.action-card-actions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.action-card-actions .card-pill,
+.action-card-actions .compact-icon-button {
+  flex-shrink: 0;
+}
+
+.action-card-content {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.action-card-content p {
+  margin: 0;
 }
 
 .workflow-form {
@@ -776,25 +950,6 @@ button:hover { filter: brightness(0.98); }
 
 .workout-exercise-actions button {
   flex: 1;
-}
-
-.workout-card-primary-actions {
-  display: flex;
-  gap: 6px;
-  align-items: start;
-  position: relative;
-}
-
-.workout-card-primary-actions > button:first-child {
-  flex: 1 1 auto;
-  min-width: 0;
-  min-height: 44px;
-}
-
-.workout-card-primary-actions > .compact-icon-button {
-  flex: 0 0 auto;
-  min-width: 36px;
-  min-height: 36px;
 }
 
 .workout-card-menu {
@@ -1466,6 +1621,13 @@ input[type="checkbox"] {
   padding: 6px 0 10px 14px;
 }
 
+/* Hide category badges inside category panels (redundant with panel header).
+   Nutrition badges are kept as they indicate card type, not just category.
+   Badges in flat lists (e.g. Top 3 Recent) remain visible. */
+.home-category-group .action-card-badge:not(.action-card-badge--nutrition):not(.action-card-badge--archived) {
+  display: none;
+}
+
 .quick-start-heading {
   display: flex;
   align-items: flex-start;
@@ -1587,110 +1749,9 @@ input[type="checkbox"] {
 
 
 
-.overview-card {
-  border: 1px solid var(--border);
-  border-radius: 16px;
-  padding: 12px;
-  background: var(--surface);
-  box-shadow: 0 4px 12px rgba(15, 23, 42, 0.03);
-  display: flex;
-  flex-direction: column;
-  gap: 12px;
-  transition: transform 0.2s ease, box-shadow 0.2s ease;
-  position: relative;
-}
-
-.overview-card--nutrition {
-  border-left: 3px solid #0f766e;
-}
-
-.nutrition-card-badge {
-  display: inline-flex;
-  align-items: center;
-  border-radius: 999px;
-  padding: 2px 7px;
-  color: #0f766e;
-  background: rgba(15, 118, 110, 0.1);
-  letter-spacing: 0.04em;
-}
-
-.overview-cat.nutrition-card-badge::after {
-  content: none;
-}
-
 .nutrition-card-target {
-  margin-top: -6px;
   color: var(--muted);
   font-size: 0.78rem;
-}
-
-.overview-card:hover {
-  transform: translateY(-2px);
-  box-shadow: 0 8px 24px rgba(15, 23, 42, 0.08);
-}
-
-.overview-title-row {
-  display: flex;
-  justify-content: space-between;
-  align-items: flex-start;
-  gap: 6px;
-}
-
-.overview-cat {
-  color: #c5221f;
-  font-size: 0.7rem;
-  font-weight: 700;
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
-}
-
-.overview-cat::after {
-  content: ' • ';
-}
-
-.title-left,
-.title-right {
-  display: flex;
-  flex-direction: row;
-  align-items: baseline;
-  gap: 6px;
-  flex-wrap: wrap;
-}
-
-.metric-value {
-  font-weight: 700;
-  font-size: 0.85rem;
-  color: var(--text);
-}
-
-.metric-value-secondary {
-  margin-left: 6px;
-  font-size: 0.75rem;
-  color: var(--muted);
-}
-
-.metric-date {
-  font-size: 0.7rem;
-  color: var(--muted);
-}
-
-.overview-name {
-  font-weight: 700;
-  font-size: 0.9rem;
-  color: var(--text);
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-
-.archived-metric-badge {
-  color: var(--muted);
-  border: 1px solid var(--border);
-  border-radius: 999px;
-  padding: 1px 6px;
-  font-size: 0.65rem;
-  font-weight: 600;
-  white-space: nowrap;
 }
 
 .overview-spark-wrap {
@@ -1726,14 +1787,6 @@ input[type="checkbox"] {
 .spark-caption-date {
   font-size: 0.75rem;
   color: var(--muted);
-}
-
-/* Bottom Actions inside the card */
-.card-pills {
-  display: flex;
-  gap: 6px;
-  /* Net 8px below the sparkline: card flex gap is 12px, this pulls pills up. */
-  margin-top: -4px;
 }
 
 .card-pill,
