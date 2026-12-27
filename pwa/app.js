@@ -3396,7 +3396,7 @@ ui.importFile.addEventListener('change', async (event) => {
   const summary = await importCsvText(text);
   resetUnsavedCount();
   await renderAll();
-  alert(`Import complete. ${summary.entries} entries, ${summary.changes} trials, ${summary.workoutPlans} workout plans, ${summary.workoutSessions} workout sessions, and ${summary.nutritionTargets} nutrition targets imported; ${summary.metrics} new metrics created. Matching metrics were reused where possible.`);
+  alert(`Import complete. ${summary.entries} entries, ${summary.changes} trials, ${summary.workoutPlans} workout plans, ${summary.workoutSessions} workout sessions, ${summary.nutritionTargets} nutrition targets, ${summary.books} books, and ${summary.recipes} recipes imported; ${summary.metrics} new metrics created. Matching metrics were reused where possible.`);
 
   await showFocusedView('stats', 'home');
 });

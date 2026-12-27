@@ -514,3 +514,36 @@ test('includes books in CSV backup round-trips', async () => {
   assert.deepEqual(restored[0].genres, ['Science Fiction', 'Classic']);
   assert.equal(restored[0].rating, 5);
 });
+
+test('includes recipes in CSV backup round-trips', async () => {
+  for (const records of stores.values()) records.clear();
+  const { exportDataAsCsv, importCsvText, listRecipes, saveRecipe } = await import('./db.js');
+  await saveRecipe({
+    name: 'Backup test recipe',
+    description: 'Recipe roundtrip',
+    tags: ['test'],
+    yield: { amount: 2, unit: 'servings' },
+    sections: [{ name: '', ingredients: [{ item: 'Flour', quantity: 200, unit: 'g' }] }],
+    steps: [{ text: 'Mix everything.' }],
+  });
+
+  const csv = await exportDataAsCsv();
+  assert.match(csv, /recipe/);
+  assert.match(csv, /RecipeData/);
+  assert.match(csv, /Backup test recipe/);
+
+  const duplicate = await importCsvText(csv);
+  assert.equal(duplicate.recipes, 0);
+
+  for (const records of stores.values()) records.clear();
+  const imported = await importCsvText(csv);
+  assert.equal(imported.recipes, 1);
+  const restored = await listRecipes();
+  assert.equal(restored.length, 1);
+  assert.equal(restored[0].name, 'Backup test recipe');
+  assert.equal(restored[0].yield.amount, 2);
+  assert.equal(restored[0].sections[0].ingredients[0].item, 'Flour');
+  assert.equal(restored[0].sections[0].ingredients[0].quantity, 200);
+  assert.equal(restored[0].steps[0].text, 'Mix everything.');
+  assert.deepEqual(restored[0].tags, ['test']);
+});

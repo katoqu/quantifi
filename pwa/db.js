@@ -773,6 +773,7 @@ export async function importCsvText(csvText) {
     nutritionDays: 0,
     nutritionTargets: 0,
     books: 0,
+    recipes: 0,
   };
 
   const existingEntries = await listEntries();
@@ -844,6 +845,19 @@ export async function importCsvText(csvText) {
           link: row.Link || '',
         });
         imported.books += 1;
+      }
+      continue;
+    }
+    if (rowType === 'recipe') {
+      const source = parseWorkoutDataField(row.RecipeData, 'recipe');
+      const name = String(source.name || '').trim();
+      if (!name) continue;
+      const existing = (await listRecipes()).find((recipe) => (
+        String(recipe.name || '').trim().toLowerCase() === name.toLowerCase()
+      ));
+      if (!existing) {
+        await saveRecipe(source);
+        imported.recipes += 1;
       }
       continue;
     }
@@ -1061,7 +1075,7 @@ export async function getOrCreateCategory(name) {
 }
 
 export async function exportDataAsCsv() {
-  const [categories, metrics, entries, changeEvents, workoutPlans, workoutSessions, nutritionTargets, books] = await Promise.all([
+  const [categories, metrics, entries, changeEvents, workoutPlans, workoutSessions, nutritionTargets, books, recipes] = await Promise.all([
     listCategories(),
     listMetrics(true),
     listEntries(),
@@ -1070,6 +1084,7 @@ export async function exportDataAsCsv() {
     getAll(STORE_NAMES.workoutSessions),
     listNutritionTargets(),
     listBooks(),
+    listRecipes(),
   ]);
 
   const categoryMap = Object.fromEntries(categories.map((category) => [category.id, category.name]));
@@ -1077,7 +1092,7 @@ export async function exportDataAsCsv() {
   const headers = [
     'RowType', 'Date', 'Category', 'Metric', 'Description', 'Archived', 'Value', 'Unit',
     'Type', 'Kind', 'StrengthMeasure', 'Min', 'Max', 'HigherIsBetter', 'Target', 'LoadValue', 'Sets', 'Title',
-    'Notes', 'EndDate', 'RecordId', 'MetricId', 'WorkoutSessionId', 'WorkoutPlanId', 'WorkoutData', 'NutritionData', 'NutritionId', 'TargetData', 'Aliases',
+    'Notes', 'EndDate', 'RecordId', 'MetricId', 'WorkoutSessionId', 'WorkoutPlanId', 'WorkoutData', 'NutritionData', 'NutritionId', 'TargetData', 'Aliases', 'RecipeData',
     ...BOOK_CSV_FIELDS,
   ];
   const toRow = (values) => headers.map((header) => values[header] ?? '');
@@ -1167,6 +1182,11 @@ export async function exportDataAsCsv() {
       RowType: 'book',
       ...bookToCsvFields(book),
       RecordId: book.id,
+    })),
+    ...recipes.map((recipe) => toRow({
+      RowType: 'recipe',
+      RecordId: recipe.id,
+      RecipeData: JSON.stringify(recipe),
     })),
   ];
 
