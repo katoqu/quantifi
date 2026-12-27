@@ -16,7 +16,7 @@
           <p>Local-first metric tracker</p>
         </div>
         <div style="display: flex; align-items: center; gap: 8px;">
-          <button id="themeToggle" class="secondary" style="padding: 6px 12px; min-height: 36px; border-radius: 18px; display: inline-flex; align-items: center; justify-content: center; font-size: 0.85rem;" aria-label="Toggle Theme">🌓 Theme</button>
+          <button id="themeToggle" class="secondary" style="padding: 6px 12px; min-height: 36px; border-radius: 18px; display: inline-flex; align-items: center; justify-content: center; gap: 6px; font-size: 0.85rem;" aria-label="Toggle Theme"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg> Theme</button>
           <button id="installButton" class="secondary hidden">Install PWA</button>
         </div>
       </header>
@@ -32,7 +32,7 @@
       </nav>
 
       <div id="backupReminderBanner" class="info-banner warning hidden" style="margin: 0 0 10px 0; text-align: center;">
-        ⚠️ You have made <strong id="unsavedCount">0</strong> changes since your last CSV export. Download a copy somewhere safe; the app cannot confirm where the file is saved.
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false" style="vertical-align: -3px; margin-right: 4px;"><path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg> You have made <strong id="unsavedCount">0</strong> changes since your last CSV export. Download a copy somewhere safe; the app cannot confirm where the file is saved.
         <div style="display: flex; justify-content: center; gap: 8px; margin-top: 8px;">
           <button id="backupExportButton" type="button" class="primary">Download CSV</button>
           <button id="backupSnoozeButton" type="button" class="secondary">Remind me in 3 days</button>

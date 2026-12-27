@@ -1001,7 +1001,7 @@ async function syncAddFormMode() {
           : `Set ${index + 1}: ${Number(set.loadValue ?? set.loadKg ?? set.load_kg ?? 0).toFixed(1)} ${loadUnit} × ${set.reps} reps`)
         .join(' — ');
       const dateStr = new Date(lastEntry.recordedAt).toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' });
-      ui.strengthBaseline.innerHTML = `<strong>📊 Previous Session (${dateStr}):</strong><br>${formattedSets}`;
+      ui.strengthBaseline.innerHTML = `<strong>${icon('chart', 14)} Previous Session (${dateStr}):</strong><br>${formattedSets}`;
       ui.strengthBaseline.classList.remove('hidden');
     } else {
       ui.strengthBaseline.innerHTML = '';
@@ -1075,8 +1075,8 @@ function renderAddMetricSelect() {
     selectedMetric,
     isOpen: addMetricPickerOpen,
     actions: selectedMetric ? [
-      { action: 'settings', metricId: selectedMetric.id, icon: '✏️', title: 'Edit metric' },
-      { action: 'stats', metricId: selectedMetric.id, icon: '📊', title: 'View stats' },
+      { action: 'settings', metricId: selectedMetric.id, icon: 'pencil', title: 'Edit metric' },
+      { action: 'stats', metricId: selectedMetric.id, icon: 'chart', title: 'View stats' },
     ] : [],
   });
 }
@@ -1845,7 +1845,7 @@ async function renderStats() {
 
       return `
         <div class="item" style="${highlightStyle} padding: 10px; border-radius: 8px; margin-bottom: 8px; cursor: pointer;" data-stats-metric-id="${metric.id}">
-          <strong>${metric.name} ${isSelected ? '★' : ''}</strong>
+          <strong>${metric.name} ${isSelected ? icon('star', 14) : ''}</strong>
           <div>${values.length} entries · total ${total.toFixed(1)} · latest ${latestLabel}</div>
         </div>
       `;
@@ -3650,8 +3650,8 @@ window.handleEditEntry = async function(entryId, metricId, trElement) {
     valueCell.replaceChildren(editor);
 
     trElement.querySelector('.action-buttons').innerHTML = `
-      <button type="button" data-save-strength-session title="Save">✓</button>
-      <button type="button" data-cancel-strength-session title="Cancel">✕</button>
+      <button type="button" data-save-strength-session title="Save" aria-label="Save">${icon('check', 14)}</button>
+      <button type="button" data-cancel-strength-session title="Cancel" aria-label="Cancel">${icon('x', 14)}</button>
     `;
     return;
   }
@@ -3669,8 +3669,8 @@ window.handleEditEntry = async function(entryId, metricId, trElement) {
   // Replace actions with Save/Cancel icons
   const actionsCell = trElement.querySelector('.action-buttons');
   actionsCell.innerHTML = `
-    <button onclick="window.saveInlineEdit(this.closest('tr').querySelector('.edit-input'))" class="action-btn save-btn" title="Save">✓</button>
-    <button onclick="window.cancelInlineEdit(this.closest('tr').querySelector('.edit-input'))" class="action-btn cancel-btn" title="Cancel">✕</button>
+    <button onclick="window.saveInlineEdit(this.closest('tr').querySelector('.edit-input'))" class="action-btn save-btn" title="Save" aria-label="Save">${icon('check', 14)}</button>
+    <button onclick="window.cancelInlineEdit(this.closest('tr').querySelector('.edit-input'))" class="action-btn cancel-btn" title="Cancel" aria-label="Cancel">${icon('x', 14)}</button>
   `;
   
   // Focus the input
@@ -3870,8 +3870,8 @@ async function renderEntriesTable(metricId, metric, actionId = null) {
         <td title="${d.toLocaleString()}" style="white-space: nowrap;">${shortDate}<br>${shortTime}</td>
         <td>${displayContent ?? (displayValue !== null && displayValue !== undefined ? displayValue : '')}</td>
         <td class="action-buttons">
-          <button onclick="window.handleEditEntry('${entry.id}', '${metricId}', this.closest('tr'))" title="Edit">✏️</button>
-          <button onclick="window.handleDeleteEntry('${entry.id}', '${metricId}', '${metric?.name || ''}')" title="Delete">🗑️</button>
+          <button onclick="window.handleEditEntry('${entry.id}', '${metricId}', this.closest('tr'))" title="Edit" aria-label="Edit">${icon('pencil', 14)}</button>
+          <button onclick="window.handleDeleteEntry('${entry.id}', '${metricId}', '${metric?.name || ''}')" class="delete-btn" title="Delete" aria-label="Delete">${icon('trash', 14)}</button>
         </td>
       </tr>
     `;

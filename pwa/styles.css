@@ -2478,6 +2478,17 @@ html[data-theme="dark"] .segmented-control {
   color: #6b7280;
 }
 
+.action-buttons button svg,
+.action-btn svg {
+  display: block;
+}
+
+#strengthBaseline svg,
+#statsSummary svg {
+  vertical-align: -2px;
+  margin: 0 2px;
+}
+
 .hidden {
   display: none !important;
 }

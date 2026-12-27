@@ -1,4 +1,5 @@
 import { filterMetricsBySearch } from './metric-filters.js';
+import { icon } from './icons.js';
 
 export function renderMetricPicker({
   selectedContainer,
@@ -46,7 +47,7 @@ export function renderMetricPicker({
     button.dataset.metricId = action.metricId || '';
     button.title = action.title;
     button.setAttribute('aria-label', action.title);
-    button.textContent = action.icon;
+    button.innerHTML = icon(action.icon);
     selectedContainer.append(button);
   });
 
