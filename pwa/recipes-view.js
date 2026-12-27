@@ -148,17 +148,26 @@ export function mountRecipesView(root, { listRecipes, saveRecipe, deleteRecipe }
         `<button type="button" class="secondary compact-icon-button" data-delete-recipe="${escapeHtml(recipe.id)}" aria-label="Delete ${escapeHtml(recipe.name)}" title="Delete recipe">${icon('trash', 16)}</button>`,
       ].join('');
 
-      const content = [
-        recipe.tags?.length ? `<p>${recipe.tags.map((tag) => `<span class="recipe-tag">${escapeHtml(tag)}</span>`).join('')}</p>` : '',
-        recipe.description ? `<p>${escapeHtml(recipe.description)}</p>` : '',
-      ].filter(Boolean).join('');
+      const MAX_VISIBLE_TAGS = 3;
+      const visibleTags = (recipe.tags || []).slice(0, MAX_VISIBLE_TAGS);
+      const hiddenCount = (recipe.tags || []).length - visibleTags.length;
+      const tags = recipe.tags?.length
+        ? visibleTags.map((tag) => `<span class="recipe-tag">${escapeHtml(tag)}</span>`).join('')
+          + (hiddenCount > 0 ? `<span class="recipe-tag-more">+${hiddenCount}</span>` : '')
+        : '';
+
+      const content = recipe.description
+        ? `<p>${escapeHtml(recipe.description)}</p>`
+        : '';
 
       return renderActionCard({
+        layout: 'split',
+        titleIcon: 'play',
         title: recipe.name,
         titleAction: { attributes: { 'data-open-recipe': recipe.id } },
         subtitle: yieldLabel(recipe),
+        tags,
         actions,
-        actionsPosition: 'inline',
         content,
         modifiers: ['recipe-card'],
       });

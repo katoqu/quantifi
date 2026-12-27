@@ -369,6 +369,7 @@ export function mountWorkoutsView(root, {
       ].filter(Boolean).join('');
 
       return renderActionCard({
+        titleIcon: 'play',
         title: plan.name,
         titleAction: {
           attributes: { 'data-plan-action': 'start', 'data-plan-id': plan.id },

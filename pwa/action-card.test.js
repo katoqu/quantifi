@@ -230,3 +230,181 @@ test('renders title as span when no titleAction', () => {
   assert.match(html, /<span class="action-card-title">Plain Title<\/span>/);
   assert.doesNotMatch(html, /action-card-title-button/);
 });
+
+test('split layout: renders with layout modifier class', () => {
+  const html = renderActionCard({
+    layout: 'split',
+    title: 'Test Recipe',
+  });
+  assert.match(html, /action-card--split-layout/);
+});
+
+test('split layout: renders title icon when titleIcon is set', () => {
+  const html = renderActionCard({
+    layout: 'split',
+    titleIcon: 'play',
+    title: 'Test Recipe',
+  });
+  assert.match(html, /action-card-title-icon/);
+  assert.match(html, /<svg/);
+});
+
+test('split layout: renders title row with icon and title', () => {
+  const html = renderActionCard({
+    layout: 'split',
+    titleIcon: 'play',
+    title: 'Test Recipe',
+    titleAction: { attributes: { 'data-open-recipe': '123' } },
+  });
+  assert.match(html, /action-card-title-row/);
+  assert.match(html, /action-card-title-icon/);
+  assert.match(html, /action-card-title-button/);
+  assert.match(html, /data-open-recipe="123"/);
+});
+
+test('split layout: renders split row with tags and actions', () => {
+  const html = renderActionCard({
+    layout: 'split',
+    title: 'Test Recipe',
+    tags: '<span class="recipe-tag">Quick</span>',
+    actions: '<button>Edit</button>',
+  });
+  assert.match(html, /action-card-split-row/);
+  assert.match(html, /action-card-split-left/);
+  assert.match(html, /action-card-split-right/);
+  assert.match(html, /Quick/);
+  assert.match(html, /<button>Edit<\/button>/);
+});
+
+test('split layout: renders serving right-aligned in title row', () => {
+  const html = renderActionCard({
+    layout: 'split',
+    title: 'Test Recipe',
+    subtitle: '4 servings',
+  });
+  assert.match(html, /action-card-title-serving/);
+  assert.match(html, /4 servings/);
+  // Serving should appear in the title row
+  const titleRowMatch = html.match(/action-card-title-row[\s\S]*?action-card-title-serving/);
+  assert.ok(titleRowMatch, 'Serving should appear in title row');
+});
+
+test('split layout: renders tags vertically stacked in split-left', () => {
+  const html = renderActionCard({
+    layout: 'split',
+    title: 'Test Recipe',
+    tags: '<span class="recipe-tag">Quick</span><span class="recipe-tag">Dinner</span>',
+    actions: '<button>Edit</button>',
+  });
+  assert.match(html, /action-card-split-left/);
+  assert.match(html, /recipe-tag/);
+  assert.match(html, /Quick/);
+  assert.match(html, /Dinner/);
+  // Tags should be in split-left, not in title row
+  assert.doesNotMatch(html, /action-card-title-tags/);
+});
+
+test('split layout: tags trigger split row', () => {
+  const html = renderActionCard({
+    layout: 'split',
+    title: 'Test Recipe',
+    tags: '<span class="recipe-tag">Quick</span>',
+  });
+  assert.match(html, /action-card-split-row/);
+  assert.match(html, /action-card-split-left/);
+});
+
+test('split layout: renders content below split row', () => {
+  const html = renderActionCard({
+    layout: 'split',
+    title: 'Test Recipe',
+    subtitle: '4 servings',
+    content: '<p>Description text</p>',
+  });
+  assert.match(html, /action-card-content/);
+  assert.match(html, /Description text/);
+  // Content should appear after the split row
+  const splitEnd = html.indexOf('action-card-split-row');
+  const contentStart = html.indexOf('action-card-content');
+  assert.ok(contentStart > splitEnd, 'Content should come after split row');
+});
+
+test('split layout: renders without split row when no tags or actions', () => {
+  const html = renderActionCard({
+    layout: 'split',
+    title: 'Test Recipe',
+    subtitle: '4 servings',
+  });
+  assert.doesNotMatch(html, /action-card-split-row/);
+});
+
+test('split layout: does not render chevron (icon serves as affordance)', () => {
+  const html = renderActionCard({
+    layout: 'split',
+    titleIcon: 'play',
+    title: 'Test Recipe',
+    titleAction: { attributes: { 'data-open-recipe': '123' } },
+  });
+  assert.doesNotMatch(html, /title-button-chevron/);
+  assert.match(html, /action-card-title-icon/);
+});
+
+test('default layout: renders titleIcon inside button and omits chevron', () => {
+  const html = renderActionCard({
+    title: 'Test Workout',
+    titleIcon: 'play',
+    titleAction: { attributes: { 'data-plan-action': 'start' } },
+  });
+  assert.match(html, /action-card-title-icon/);
+  assert.match(html, /<svg/);
+  assert.doesNotMatch(html, /title-button-chevron/);
+  // Icon should be inside the button
+  const buttonMatch = html.match(/action-card-title-button[\s\S]*?action-card-title-icon[\s\S]*?title-button-text/);
+  assert.ok(buttonMatch, 'Icon should be inside the button before the title text');
+});
+
+test('default layout: renders titleIcon with non-clickable title', () => {
+  const html = renderActionCard({
+    title: 'Test',
+    titleIcon: 'play',
+  });
+  assert.match(html, /action-card-title-icon/);
+  assert.match(html, /action-card-title/);
+  assert.doesNotMatch(html, /action-card-title-button/);
+});
+
+test('default layout: chevron still shown when no titleIcon', () => {
+  const html = renderActionCard({
+    title: 'Test',
+    titleAction: { attributes: {} },
+  });
+  assert.match(html, /title-button-chevron/);
+  assert.doesNotMatch(html, /action-card-title-icon/);
+});
+
+test('split layout: renders full card with all options', () => {
+  const html = renderActionCard({
+    layout: 'split',
+    titleIcon: 'play',
+    title: 'Pasta Carbonara',
+    titleAction: { attributes: { 'data-open-recipe': 'recipe-1' } },
+    subtitle: '4 servings',
+    tags: '<span class="recipe-tag">Quick</span><span class="recipe-tag">Dinner</span>',
+    actions: '<button class="secondary compact-icon-button">✎</button>',
+    content: '<p>Creamy pasta with eggs and bacon.</p>',
+    modifiers: ['recipe-card'],
+  });
+  assert.match(html, /action-card--split-layout/);
+  assert.match(html, /recipe-card/);
+  assert.match(html, /action-card-title-icon/);
+  assert.match(html, /Pasta Carbonara/);
+  assert.match(html, /data-open-recipe="recipe-1"/);
+  assert.match(html, /action-card-title-serving/);
+  assert.match(html, /4 servings/);
+  assert.match(html, /action-card-split-left/);
+  assert.match(html, /recipe-tag/);
+  assert.match(html, /Quick/);
+  assert.match(html, /Dinner/);
+  assert.match(html, /action-card-split-right/);
+  assert.match(html, /Creamy pasta/);
+});

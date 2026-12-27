@@ -32,17 +32,25 @@ export function mountBooksView(root, { listBooks, saveBook, deleteBook }) {
       `<button type="button" class="secondary compact-icon-button" data-delete-book="${escapeHtml(book.id)}" aria-label="Delete ${escapeHtml(book.title)}" title="Delete book">${icon('trash', 16)}</button>`,
     ].join('');
 
+    const MAX_VISIBLE_TAGS = 3;
+    const visibleGenres = (book.genres || []).slice(0, MAX_VISIBLE_TAGS);
+    const hiddenCount = (book.genres || []).length - visibleGenres.length;
+    const tags = book.genres?.length
+      ? visibleGenres.map((genre) => `<span class="recipe-tag">${escapeHtml(genre)}</span>`).join('')
+        + (hiddenCount > 0 ? `<span class="recipe-tag-more">+${hiddenCount}</span>` : '')
+      : '';
+
     const content = [
-      book.genres?.length ? `<p>${book.genres.map((genre) => `<span class="recipe-tag">${escapeHtml(genre)}</span>`).join('')}</p>` : '',
       book.comment ? `<p>${escapeHtml(book.comment)}</p>` : '',
       safeLink(book.link) ? `<p><a href="${escapeHtml(safeLink(book.link))}" target="_blank" rel="noopener noreferrer">Open link</a></p>` : '',
     ].filter(Boolean).join('');
 
     return renderActionCard({
+      layout: 'split',
       title: book.title,
       subtitle: `${book.author} · ${statusLabel(book.status)} · ${ratingStr}`,
+      tags,
       actions,
-      actionsPosition: 'inline',
       content,
       modifiers: ['book-card'],
     });
