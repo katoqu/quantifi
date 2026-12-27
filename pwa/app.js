@@ -310,8 +310,10 @@ mountHoldTimerSettings({
 let deferredPrompt = null;
 let addSelectedMetricId = null;
 let strengthInputsDirty = false;
+let entryValueDirty = false;
 let metricSwitchChoiceResolver = null;
 let suppressStrengthLoadPrefill = false;
+let suppressNextAddPrefill = false;
 const strengthSetEditor = mountStrengthSetEditor({
   container: ui.strengthSetList,
   loadInput: ui.strengthLoadInput,
@@ -984,7 +986,7 @@ async function syncAddFormMode() {
       ui.strengthLoadInput.disabled = false;
     }
     strengthSetEditor.setLoadUnit(loadUnit);
-    strengthSetEditor.setMeasure(strengthMeasure, Number(ui.strengthRepsInput.value));
+    strengthSetEditor.setMeasure(strengthMeasure);
     const [entries] = await Promise.all([listEntries()]);
     const metricEntries = entries.filter((entry) => entry.metricId === metric.id);
     const lastEntry = metricEntries.sort((a, b) => new Date(b.recordedAt) - new Date(a.recordedAt))[0];
@@ -1009,7 +1011,15 @@ async function syncAddFormMode() {
     }
 
     strengthSetEditor.render();
+  } else if (metric && !entryValueDirty && !suppressNextAddPrefill) {
+    const [entries] = await Promise.all([listEntries()]);
+    const metricEntries = entries.filter((entry) => entry.metricId === metric.id);
+    const lastEntry = metricEntries.sort((a, b) => new Date(b.recordedAt) - new Date(a.recordedAt))[0];
+    if (lastEntry && lastEntry.value !== undefined && lastEntry.value !== null) {
+      ui.entryValue.value = lastEntry.value;
+    }
   }
+  suppressNextAddPrefill = false;
 }
 
 async function renderMetricDropdown() {
@@ -1102,6 +1112,7 @@ function clearEntryValues() {
   ui.strengthRepsInput.value = '5';
   strengthSetEditor.clear();
   strengthInputsDirty = false;
+  entryValueDirty = false;
   ui.targetActionPills.querySelectorAll('.pill').forEach((pill) => {
     pill.classList.remove('active');
   });
@@ -2299,6 +2310,7 @@ ui.clearMetricValues.addEventListener('click', () => finishMetricSwitchChoice('c
 
 ui.strengthLoadInput.addEventListener('input', () => { strengthInputsDirty = true; });
 ui.strengthRepsInput.addEventListener('input', () => { strengthInputsDirty = true; });
+ui.entryValue.addEventListener('input', () => { entryValueDirty = true; });
 
 ui.statsMetricSearch.addEventListener('input', () => {
   statsMetricSearchTerm = ui.statsMetricSearch.value.trim();
@@ -2561,11 +2573,16 @@ ui.entryForm.addEventListener('submit', async (event) => {
   window.alert('Entry saved!');
   strengthSetEditor.clear();
   strengthInputsDirty = false;
+  entryValueDirty = false;
   suppressStrengthLoadPrefill = false;
+  suppressNextAddPrefill = true;
   ui.targetActionPills.querySelectorAll('.pill').forEach((pill) => pill.classList.remove('active'));
   ui.entryForm.reset();
+  ui.entryValue.value = '';
   resetEntryFormDateTime();
   incrementUnsavedCount();
+  const homeTab = document.querySelector('.tab[data-view="home"]');
+  homeTab?.click();
   renderAll();
 });
 

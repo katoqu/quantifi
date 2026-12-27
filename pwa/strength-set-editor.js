@@ -39,7 +39,6 @@ export function mountStrengthSetEditor({
   tempoInput,
   addButton,
   onChange,
-  defaultReps = 5,
   loadUnit = 'kg',
   strengthMeasure = 'reps',
 }) {
@@ -47,7 +46,6 @@ export function mountStrengthSetEditor({
   let editingIndex = null;
   let currentLoadUnit = loadUnit;
   let currentMeasure = strengthMeasure;
-  let currentMeasureValue = strengthMeasure === 'duration' ? 30 : defaultReps;
 
   const emitChange = () => onChange?.(sets.map((set) => ({ ...set })));
 
@@ -112,9 +110,6 @@ export function mountStrengthSetEditor({
     const set = normalizeStrengthSet(loadInput.value, repsInput.value, currentMeasure, tempoInput?.value);
     sets.push(set);
     render();
-    if (set.loadValue !== undefined) loadInput.value = set.loadValue;
-    repsInput.value = currentMeasure === 'duration' ? currentMeasureValue : defaultReps;
-    if (tempoInput) tempoInput.value = '';
     emitChange();
   };
 
@@ -183,9 +178,8 @@ export function mountStrengthSetEditor({
       currentLoadUnit = unit || 'kg';
       render();
     },
-    setMeasure(measure, defaultValue) {
+    setMeasure(measure) {
       currentMeasure = measure === 'duration' ? 'duration' : 'reps';
-      currentMeasureValue = defaultValue ?? (currentMeasure === 'duration' ? 30 : defaultReps);
       render();
     },
     replace(nextSets) {

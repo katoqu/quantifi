@@ -1327,18 +1327,14 @@ export function mountWorkoutsView(root, {
         repsInput,
         tempoInput,
         addButton: card.querySelector('.workout-add-set'),
-        defaultReps: exercise.targetReps || 5,
         loadUnit: metricFor(exercise.metricId)?.unitName || 'kg',
         strengthMeasure,
         onChange: (sets) => {
           sessionSets[index] = sets;
           updateSessionProgress();
-          applyPreviousSetPrefill(sets.length);
         },
       });
-      editor.setMeasure(strengthMeasure, strengthMeasure === 'duration'
-        ? exercise.targetDurationSeconds
-        : exercise.targetReps);
+      editor.setMeasure(strengthMeasure);
       editor.replace(sessionSets[index] || []);
       applyPreviousSetPrefill(sessionSets[index]?.length || 0);
     });
