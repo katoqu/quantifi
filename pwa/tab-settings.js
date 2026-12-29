@@ -38,6 +38,7 @@ export function mountTabVisibilitySettings({
   tabs = [],
   root = null,
   storage = globalThis.localStorage,
+  onChange = null,
 } = {}) {
   let visibleTabs = loadVisibleOptionalTabs(storage);
 
@@ -74,6 +75,7 @@ export function mountTabVisibilitySettings({
     else visibleTabs.delete(checkbox.dataset.visibleTab);
     saveVisibleOptionalTabs(visibleTabs, storage);
     applyTabVisibility();
+    onChange?.(new Set(visibleTabs));
   });
 
   renderSettings();

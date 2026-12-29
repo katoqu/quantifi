@@ -297,10 +297,14 @@ function resetUnsavedCount(options) {
   backupController.reset(options);
 }
 
-mountTabVisibilitySettings({
+const tabVisibility = mountTabVisibilitySettings({
   tabs: ui.tabs,
   root: ui.tabVisibilitySettings,
   storage: localStorage,
+  onChange: () => {
+    renderHome();
+    renderStats();
+  },
 });
 
 mountHoldTimerSettings({
@@ -1192,9 +1196,11 @@ async function renderHome() {
   const hasActiveMetrics = metrics.some((metric) => !metric.isArchived);
   setHomeSearchOptions(categories, visibleMetrics);
   let availableMetrics = filterMetricsByView(activeFilters.home, visibleMetrics, entries, categories);
-  availableMetrics = availableMetrics.filter((metric) => (
-    !metric.nutritionId || visibleNutritionNutrients.has(metric.nutritionId)
-  ));
+  const nutritionTabVisible = tabVisibility.getVisibleTabs().has('nutrition');
+  availableMetrics = availableMetrics.filter((metric) => {
+    if (metric.nutritionId && !nutritionTabVisible) return false;
+    return !metric.nutritionId || visibleNutritionNutrients.has(metric.nutritionId);
+  });
   const currentSearchTerm = ui.homeSearch ? ui.homeSearch.value.trim().toLowerCase() : homeSearchTerm;
   homeSearchTerm = currentSearchTerm;
   updateHomeSearchClearButton();
@@ -1664,8 +1670,13 @@ async function renderStats() {
 
   const availableMetrics = showArchivedMetrics ? metrics : metrics.filter((m) => !m.isArchived);
 
-  let filteredMetrics = filterMetricsByView(activeFilters.stats, availableMetrics, entries, categories);
-  const currentMetric = availableMetrics.find((metric) => metric.id === currentMetricId);
+  const nutritionTabVisible = tabVisibility.getVisibleTabs().has('nutrition');
+  const visibleMetrics = nutritionTabVisible
+    ? availableMetrics
+    : availableMetrics.filter((metric) => !metric.nutritionId);
+
+  let filteredMetrics = filterMetricsByView(activeFilters.stats, visibleMetrics, entries, categories);
+  const currentMetric = visibleMetrics.find((metric) => metric.id === currentMetricId);
   if (currentMetric && !filteredMetrics.some((metric) => metric.id === currentMetric.id)) {
     filteredMetrics = [...filteredMetrics, currentMetric];
   }
