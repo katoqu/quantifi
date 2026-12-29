@@ -41,7 +41,8 @@ function buildWorkoutChatbotPrompt(categories, metrics) {
     ? existingMetrics.join('\n')
     : '(none yet)';
 
-  return `Help me create a workout for Quantifi. First ask me about my goals, experience, available equipment, schedule, and any relevant limitations. Once you have enough information, create a practical workout and return only valid JSON using this exact structure:
+  return `Transform the workout I describe below into JSON for a workout tracking app. Return only JSON, no markdown fences or commentary.
+
 {
   "format": "quantifi-workout",
   "version": 1,
@@ -52,8 +53,8 @@ function buildWorkoutChatbotPrompt(categories, metrics) {
         "key": "exercise-1",
         "metric": {
           "name": "Exercise name",
-          "description": "Brief description of the exercise and its purpose",
-          "category": "Existing category name",
+          "description": "Short explanation of the exercise",
+          "category": "Category name",
           "metricKind": "strength_session",
           "strengthMeasure": "reps",
           "unitName": "kg",
@@ -69,16 +70,31 @@ function buildWorkoutChatbotPrompt(categories, metrics) {
   }
 }
 
-My existing metric categories are: ${categoryList}
+Exercise metric fields:
+- name: required. If one of my existing metrics (listed below) matches, reuse its exact name.
+- description: optional, one sentence.
+- category: optional, pick from my existing categories below. Only invent one if nothing fits.
+- metricKind: always "strength_session".
+- strengthMeasure: "reps" (count repetitions) or "duration" (timed hold in seconds).
+- unitName: optional load unit, e.g. "kg". Match an existing metric's unit when reusing it.
+- loadRole: "none" (bodyweight, no weight tracked), "optional" (weight can be logged), "required" (weight must be logged).
+- strengthPrimary: main progress metric — "reps", "load", or "duration".
+- aliases: optional alternate exercise names.
 
-My existing metrics are:
+Exercise fields (on the exercise object, not the metric):
+- key: required, a unique identifier for each exercise, e.g. "exercise-1", "exercise-2".
+- targetSets: required, positive whole number.
+- targetReps: positive whole number, required when strengthMeasure is "reps". Omit otherwise.
+- targetDurationSeconds: positive number, required when strengthMeasure is "duration". Omit otherwise.
+- targetTempo: optional, four dash-separated numbers e.g. "3-1-1-0" (lowering-pause-lifting-pause seconds).
+
+Interpret common workout notation like "3x8" as targetSets: 3, targetReps: 8.
+
+My existing categories: ${categoryList}
+My existing metrics:
 ${metricList}
 
-For each exercise, use a unique stable key and a clear metric name. If one of my existing metrics above fits an exercise, reuse its exact name so it maps to the existing metric instead of creating a duplicate; otherwise use a new name. Always set metricKind to "strength_session" for exercise metrics. Include an optional description explaining the exercise. Suggest the best matching category for each metric from my existing categories listed above and confirm the suggestion with me before finalizing; only propose a new category name when none of my existing categories fit. Use strengthMeasure "reps" with a whole-number targetReps, or "duration" with a positive targetDurationSeconds instead; include exactly one of those target fields. Include targetSets as a positive whole number. Include optional targetTempo as four dash-separated whole numbers (for example "3-1-1-0"). Include unitName only when relevant — match the unit of an existing metric when reusing one. Optionally include loadRole as "none", "optional", or "required" to indicate whether load tracking is needed, and strengthPrimary as "reps", "load", or "duration" to set the primary headline metric. Do not include workout logs, personal data, IDs, or target loads.
-
-If I request outcome metrics, include no more than two in outcomeMetrics, each shaped like {"key":"outcome-1","metric":{"name":"Metric name","description":"Optional description","category":"Existing category name","unitName":"unit","unitType":"float","aliases":[]},"direction":"increase"}. Use "increase" or "decrease" for direction. Otherwise leave outcomeMetrics empty.
-
-Do not repeat the same exercise metric in a workout. Return JSON only, without Markdown fences or commentary.`;
+Confirm you understand the format, then ask me to provide the workout I want transformed. When I describe it, convert it to the JSON structure above and return only the JSON object.`;
 }
 
 const escapeHtml = (value) => String(value ?? '').replace(/[&<>"']/g, (character) => ({
