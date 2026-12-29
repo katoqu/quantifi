@@ -30,3 +30,10 @@ test('the metric form strength fields exist exactly once each', () => {
     assert.equal(occurrences, 1, `Expected exactly one #${id} in index.html, found ${occurrences}`);
   }
 });
+
+test('every form info button has exactly one tooltip', () => {
+  const buttons = htmlSource.split('class="form-info-button"').length - 1;
+  const tooltips = htmlSource.split('class="form-info-tooltip"').length - 1;
+  assert.ok(buttons > 0, 'Expected at least one form info button');
+  assert.equal(buttons, tooltips, 'Each info button needs exactly one tooltip');
+});

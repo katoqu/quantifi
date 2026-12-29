@@ -67,6 +67,7 @@ import { mountWorkoutsView } from './workouts-view.js';
 import { mountRecipesView } from './recipes-view.js';
 import { mountBooksView } from './books-view.js';
 import { mountNutritionView } from './nutrition-view.js';
+import { mountMetricWizard } from './metric-wizard-view.js';
 import { mountBackButtons, setBackButtonText } from './ui-buttons.js';
 import { renderActionButtons } from './ui-buttons.js';
 import { mountNavigationShell } from './navigation-shell.js';
@@ -132,6 +133,7 @@ const ui = {
   metricName: document.querySelector('#metricName'),
   metricCategory: document.querySelector('#metricCategory'),
   metricUnit: document.querySelector('#metricUnit'),
+  metricUnitDatalist: document.querySelector('#metricUnitDatalist'),
   metricUnitField: document.querySelector('#metricUnitField'),
   metricType: document.querySelector('#metricType'),
   metricTypeField: document.querySelector('#metricTypeField'),
@@ -149,6 +151,7 @@ const ui = {
   metricSearch: document.querySelector('#metricSearch'),
   metricSearchDatalist: document.querySelector('#metricSearchDatalist'),
   metricEditForm: document.querySelector('#metricEditForm'),
+  metricWizard: document.querySelector('#metricWizard'),
   addMetricBtn: document.querySelector('#addMetricBtn'),
   editMetricBtn: document.querySelector('#editMetricBtn'),
   saveMetricEdit: document.querySelector('#saveMetricEdit'),
@@ -1883,6 +1886,7 @@ let selectedCategoryForEdit = null;
 let categorySearchTerm = '';
 let isAddingMetric = false;
 let isEditingMetric = false;
+let isWizardActive = false;
 let selectedMetricForEdit = null;
 let metricSearchTerm = '';
 let currentMetricId = null;
@@ -1970,8 +1974,16 @@ async function renderSettings() {
     ui.metricCategory.value = currentMetricCategoryId;
   }
 
+  // Suggest already-used units so variants like "s" / "secs" / "seconds" are less likely.
+  const knownUnits = [...new Set(metrics.map((metric) => metric.unitName).filter(Boolean))].sort();
+  ui.metricUnitDatalist.innerHTML = knownUnits
+    .map((unit) => `<option value="${escapeHtml(unit)}"></option>`)
+    .join('');
+
   // Reset UI states for metrics
-  ui.metricForm.style.display = isAddingMetric || (isEditingMetric && selectedMetricForEdit) ? 'grid' : 'none';
+  const showMetricForm = (isAddingMetric && !isWizardActive) || (isEditingMetric && selectedMetricForEdit);
+  ui.metricForm.style.display = showMetricForm ? 'grid' : 'none';
+  ui.metricWizard.style.display = isAddingMetric && isWizardActive ? 'block' : 'none';
   ui.metricEditForm.style.display = isEditingMetric && !isAddingMetric ? 'grid' : 'none';
 
   if (isEditingMetric && selectedMetricForEdit) {
@@ -2009,9 +2021,13 @@ async function renderSettings() {
     }
   } else {
     ui.metricForm.dataset.metricId = '';
-    ui.strengthLoadRole.value = '';
-    ui.strengthUnit.value = 'kg';
-    ui.strengthPrimary.value = '';
+    // Only reset the selects when the add form is closed — otherwise a
+    // re-render would wipe choices the user (or the wizard) just made.
+    if (!isAddingMetric) {
+      ui.strengthLoadRole.value = '';
+      ui.strengthUnit.value = 'kg';
+      ui.strengthPrimary.value = '';
+    }
     ui.deleteMetricEdit.hidden = true;
     ui.archiveMetricEdit.classList.add('hidden');
     ui.saveMetricEdit.textContent = 'Create metric';
@@ -2044,10 +2060,11 @@ ui.showQuickStart.addEventListener('click', () => {
 
 ui.createFirstMetric.addEventListener('click', () => ui.homeAddMetricBtn.click());
 
-function startMetricCreation() {
+async function startMetricCreation() {
   settingsMode = 'metrics';
   isAddingMetric = true;
   isEditingMetric = false;
+  isWizardActive = true;
   selectedMetricForEdit = null;
   metricSearchTerm = '';
   ui.metricSearch.value = '';
@@ -2060,7 +2077,71 @@ function startMetricCreation() {
   ui.editMetricBtn.classList.remove('active');
   ui.addCategoryBtn.classList.remove('active');
   ui.editCategoryBtn.classList.remove('active');
+  metricWizard.reset();
+  const [metrics, categories] = await Promise.all([listMetrics(true), listCategories()]);
+  const units = [...new Set(metrics.map((metric) => metric.unitName).filter(Boolean))].sort();
+  metricWizard.setData({ units, categories });
 }
+
+/**
+ * Pre-fills the full metric form with whatever the wizard collected before
+ * the user clicked "Skip to full form". Order matters: syncStrengthFields
+ * rebuilds the headline options from measure + load role, so strengthPrimary
+ * is assigned only after it ran.
+ */
+function prefillMetricForm(fields) {
+  if (!fields) return;
+  if (fields.metricKind) ui.metricKind.value = fields.metricKind;
+  const isStrength = fields.metricKind === 'strength_session';
+  if (isStrength) {
+    if (fields.strengthMeasure) ui.strengthMeasure.value = fields.strengthMeasure;
+    if (fields.loadRole) ui.strengthLoadRole.value = fields.loadRole;
+  }
+  syncStrengthFields();
+  if (isStrength) {
+    if (fields.strengthPrimary) ui.strengthPrimary.value = fields.strengthPrimary;
+    if (fields.unitName) {
+      if (![...ui.strengthUnit.options].some((option) => option.value === fields.unitName)) {
+        ui.strengthUnit.add(new Option(fields.unitName, fields.unitName));
+      }
+      ui.strengthUnit.value = fields.unitName;
+    }
+  } else {
+    if (fields.unitType) ui.metricType.value = fields.unitType;
+    if (fields.unitName) ui.metricUnit.value = fields.unitName;
+  }
+  if (fields.name) ui.metricName.value = fields.name;
+  if (fields.description) ui.metricDescription.value = fields.description;
+  if (fields.categoryId) ui.metricCategory.value = fields.categoryId;
+}
+
+const metricWizard = mountMetricWizard(ui.metricWizard, {
+  onComplete: async (fields) => {
+    const created = await createMetricWithValidation(fields);
+    if (!created) return;
+    window.alert('Metric created!');
+    isAddingMetric = false;
+    isWizardActive = false;
+    selectedMetricForEdit = null;
+    ui.metricForm.reset();
+    hideStrengthFields();
+    ui.metricWizard.style.display = 'none';
+    ui.metricForm.style.display = 'none';
+    ui.addMetricBtn.classList.remove('active');
+    incrementUnsavedCount();
+    if (closeHomeManagementView()) return;
+    renderAll();
+  },
+  onSkip: (fields) => {
+    isWizardActive = false;
+    ui.metricWizard.style.display = 'none';
+    ui.metricForm.style.display = 'grid';
+    prefillMetricForm(fields);
+  },
+  onCancel: () => {
+    ui.cancelMetric.click();
+  },
+});
 
 function startCategoryCreation() {
   settingsMode = 'categories';
@@ -2084,6 +2165,7 @@ let homeManagementContext = null;
 function resetHomeManagementState() {
   isAddingMetric = false;
   isEditingMetric = false;
+  isWizardActive = false;
   selectedMetricForEdit = null;
   metricSearchTerm = '';
   ui.metricSearch.value = '';
@@ -2942,10 +3024,12 @@ ui.deleteMetricEdit.addEventListener('click', async () => {
 ui.cancelMetric.addEventListener('click', () => {
   isAddingMetric = false;
   isEditingMetric = false;
+  isWizardActive = false;
   selectedMetricForEdit = null;
   metricSearchTerm = '';
   ui.metricSearch.value = '';
   ui.metricForm.style.display = 'none';
+  ui.metricWizard.style.display = 'none';
   ui.metricForm.reset();
   hideStrengthFields();
   
@@ -2995,64 +3079,144 @@ ui.metricKind.addEventListener('change', syncStrengthFields);
 ui.strengthMeasure.addEventListener('change', syncStrengthFields);
 ui.strengthLoadRole.addEventListener('change', syncStrengthFields);
 
+// Form info tooltips: hover/focus shows them via CSS; click toggles a class
+// so they also work on touch devices. Outside click or Escape closes them.
+function closeFormInfoTooltips() {
+  document.querySelectorAll('.form-info--open').forEach((info) => {
+    info.classList.remove('form-info--open');
+    info.querySelector('.form-info-button')?.setAttribute('aria-expanded', 'false');
+  });
+}
+
+document.addEventListener('click', (event) => {
+  const button = event.target.closest('.form-info-button');
+  if (button) {
+    const info = button.closest('.form-info');
+    const wasOpen = info.classList.contains('form-info--open');
+    closeFormInfoTooltips();
+    if (!wasOpen) {
+      info.classList.add('form-info--open');
+      button.setAttribute('aria-expanded', 'true');
+    }
+    return;
+  }
+  if (!event.target.closest('.form-info-tooltip')) closeFormInfoTooltips();
+});
+
+document.addEventListener('keydown', (event) => {
+  if (event.key === 'Escape') closeFormInfoTooltips();
+});
+
+async function createMetricWithValidation(fields) {
+  const name = String(fields.name || '').trim().toLowerCase();
+  if (!name) {
+    window.alert('Please enter a name for the metric.');
+    return false;
+  }
+  if (RESERVED_NUTRITION_METRIC_NAMES.has(name)) {
+    window.alert(`"${name}" is reserved for a nutrition metric. Choose a different metric name.`);
+    return false;
+  }
+  const metrics = await listMetrics(true);
+  if (metrics.some((metric) => metric.name.toLowerCase() === name)) {
+    window.alert('A metric with this name already exists.');
+    return false;
+  }
+  try {
+    await createMetric({
+      name,
+      description: fields.description || null,
+      categoryId: fields.categoryId || null,
+      unitName: fields.unitName || null,
+      unitType: fields.unitType || 'float',
+      metricKind: fields.metricKind || 'quantitative',
+      strengthMeasure: fields.metricKind === 'strength_session' ? (fields.strengthMeasure || 'reps') : null,
+      loadRole: fields.metricKind === 'strength_session' ? (fields.loadRole || null) : null,
+      strengthPrimary: fields.metricKind === 'strength_session' ? (fields.strengthPrimary || null) : null,
+      higherIsBetter: true,
+      isArchived: false,
+    });
+    return true;
+  } catch (error) {
+    console.error('Metric save error:', error);
+    window.alert(`Unable to save metric: ${error.message}`);
+    return false;
+  }
+}
+
 ui.metricForm.addEventListener('submit', async (event) => {
   event.preventDefault();
   const metricId = isEditingMetric ? selectedMetricForEdit : null;
-  const categoryId = ui.metricCategory.value;
-  const name = ui.metricName.value.trim();
-  if (!name) return;
-  const normalizedName = name.toLowerCase();
-  if (RESERVED_NUTRITION_METRIC_NAMES.has(normalizedName)) {
-    window.alert(`"${name}" is reserved for a nutrition metric. Choose a different metric name.`);
-    return;
-  }
-  
-  const metrics = await listMetrics(true);
-  const duplicate = metrics.some((metric) => (
-    metric.id !== metricId && metric.name.toLowerCase() === name.toLowerCase()
-  ));
-  if (duplicate) {
-    window.alert('A metric with this name already exists.');
-    return;
-  }
-  
-  const changes = {
-    name: name.toLowerCase(),
-    description: ui.metricDescription.value.trim() || null,
-    categoryId: categoryId || null,
-    unitName: ui.metricKind.value === 'strength_session'
-      ? (ui.strengthUnit.value || 'kg')
-      : (ui.metricUnit.value.trim() || null),
-    unitType: ui.metricType.value,
-    metricKind: ui.metricKind.value,
-    strengthMeasure: ui.metricKind.value === 'strength_session' ? ui.strengthMeasure.value : null,
-    loadRole: ui.metricKind.value === 'strength_session' ? (ui.strengthLoadRole.value || null) : null,
-    strengthPrimary: ui.metricKind.value === 'strength_session' ? (ui.strengthPrimary.value || null) : null,
-  };
-  try {
-    if (metricId) {
+  if (!metricId) {
+    const created = await createMetricWithValidation({
+      name: ui.metricName.value,
+      description: ui.metricDescription.value.trim(),
+      categoryId: ui.metricCategory.value,
+      unitName: ui.metricKind.value === 'strength_session'
+        ? (ui.strengthUnit.value || 'kg')
+        : (ui.metricUnit.value.trim() || null),
+      unitType: ui.metricType.value,
+      metricKind: ui.metricKind.value,
+      strengthMeasure: ui.strengthMeasure.value,
+      loadRole: ui.strengthLoadRole.value,
+      strengthPrimary: ui.strengthPrimary.value,
+    });
+    if (!created) return;
+    window.alert('Metric created!');
+  } else {
+    const categoryId = ui.metricCategory.value;
+    const name = ui.metricName.value.trim();
+    if (!name) return;
+    const normalizedName = name.toLowerCase();
+    if (RESERVED_NUTRITION_METRIC_NAMES.has(normalizedName)) {
+      window.alert(`"${name}" is reserved for a nutrition metric. Choose a different metric name.`);
+      return;
+    }
+
+    const metrics = await listMetrics(true);
+    const duplicate = metrics.some((metric) => (
+      metric.id !== metricId && metric.name.toLowerCase() === name.toLowerCase()
+    ));
+    if (duplicate) {
+      window.alert('A metric with this name already exists.');
+      return;
+    }
+
+    const changes = {
+      name: normalizedName,
+      description: ui.metricDescription.value.trim() || null,
+      categoryId: categoryId || null,
+      unitName: ui.metricKind.value === 'strength_session'
+        ? (ui.strengthUnit.value || 'kg')
+        : (ui.metricUnit.value.trim() || null),
+      unitType: ui.metricType.value,
+      metricKind: ui.metricKind.value,
+      strengthMeasure: ui.metricKind.value === 'strength_session' ? ui.strengthMeasure.value : null,
+      loadRole: ui.metricKind.value === 'strength_session' ? (ui.strengthLoadRole.value || null) : null,
+      strengthPrimary: ui.metricKind.value === 'strength_session' ? (ui.strengthPrimary.value || null) : null,
+    };
+    try {
       const metric = metrics.find((item) => item.id === metricId);
       if (!metric) {
         window.alert('Metric not found.');
         return;
       }
       await updateMetric(metricId, changes);
-    } else {
-      await createMetric({ ...changes, higherIsBetter: true, isArchived: false });
-      window.alert('Metric created!');
+    } catch (error) {
+      console.error('Metric save error:', error);
+      window.alert(`Unable to save metric: ${error.message}`);
+      return;
     }
-  } catch (error) {
-    console.error('Metric save error:', error);
-    window.alert(`Unable to save metric: ${error.message}`);
-    return;
   }
 
   isAddingMetric = false;
   isEditingMetric = false;
+  isWizardActive = false;
   selectedMetricForEdit = null;
   ui.metricForm.reset();
   hideStrengthFields();
   ui.metricForm.style.display = 'none';
+  ui.metricWizard.style.display = 'none';
   ui.metricEditForm.style.display = 'none';
   metricSearchTerm = '';
   ui.metricSearch.value = '';

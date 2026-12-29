@@ -2725,3 +2725,170 @@ button.primary:hover,
   width: 100%;
   margin-bottom: 8px;
 }
+
+/* Metric creation wizard */
+.metric-wizard {
+  display: grid;
+  gap: 16px;
+}
+
+.wizard-progress {
+  margin: 0;
+  font-size: 0.8rem;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+}
+
+.wizard-question {
+  margin: 0;
+  font-size: 1.15rem;
+}
+
+.wizard-options {
+  display: grid;
+  gap: 10px;
+}
+
+.wizard-option {
+  display: grid;
+  gap: 4px;
+  width: 100%;
+  padding: 14px 16px;
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  background: var(--surface);
+  text-align: left;
+  cursor: pointer;
+  transition: border-color 0.15s ease, box-shadow 0.15s ease;
+}
+
+.wizard-option:hover {
+  border-color: var(--primary);
+}
+
+.wizard-option--selected {
+  border-color: var(--primary);
+  box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.15);
+}
+
+.wizard-option-title {
+  color: var(--text);
+  font-weight: 700;
+}
+
+.wizard-option-description {
+  color: var(--text-secondary);
+  font-size: 0.875rem;
+  font-weight: 400;
+  line-height: 1.45;
+}
+
+.wizard-nav {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.wizard-details {
+  display: grid;
+  gap: 12px;
+}
+
+.wizard-error {
+  margin: 0;
+  color: #ef4444;
+  font-size: 0.875rem;
+}
+
+.wizard-review {
+  display: grid;
+  gap: 0;
+  margin: 0;
+}
+
+.wizard-review-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 16px;
+  padding: 8px 0;
+  border-bottom: 1px solid var(--border);
+}
+
+.wizard-review-row dt {
+  color: var(--text-secondary);
+  font-weight: 600;
+  flex-shrink: 0;
+}
+
+.wizard-review-row dd {
+  margin: 0;
+  text-align: right;
+  overflow-wrap: anywhere;
+}
+
+/* Metric form fields with info tooltips */
+.form-field {
+  display: grid;
+  gap: 4px;
+}
+
+.form-label-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.form-label-row label {
+  display: inline;
+}
+
+.form-info {
+  position: relative;
+  display: inline-flex;
+}
+
+.form-info-button {
+  width: 18px;
+  height: 18px;
+  padding: 0;
+  border: 1px solid var(--border);
+  border-radius: 50%;
+  background: var(--surface);
+  color: var(--text-secondary);
+  font-size: 11px;
+  font-weight: 700;
+  line-height: 1;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+}
+
+.form-info-button:hover {
+  border-color: var(--primary);
+  color: var(--primary);
+}
+
+.form-info-tooltip {
+  display: none;
+  position: absolute;
+  z-index: 30;
+  top: calc(100% + 6px);
+  left: 0;
+  width: 240px;
+  padding: 8px 10px;
+  border-radius: 10px;
+  background: var(--text);
+  color: var(--surface);
+  font-size: 0.8rem;
+  font-weight: 400;
+  line-height: 1.45;
+  box-shadow: 0 4px 12px rgba(15, 23, 42, 0.18);
+}
+
+.form-info:hover .form-info-tooltip,
+.form-info:focus-within .form-info-tooltip,
+.form-info--open .form-info-tooltip {
+  display: block;
+}

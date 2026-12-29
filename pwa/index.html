@@ -484,16 +484,23 @@
               </label>
               <datalist id="metricSearchDatalist"></datalist>
             </div>
+            <div id="metricWizard" style="display: none;"></div>
             <form id="metricForm" class="stacked-form" style="display: none;">
-              <label>
-                Kind
+              <div class="form-field">
+                <div class="form-label-row">
+                  <label for="metricKind">Kind</label>
+                  <span class="form-info">
+                    <button type="button" class="form-info-button" aria-label="About metric kinds" aria-expanded="false">?</button>
+                    <span class="form-info-tooltip" role="tooltip">Strength session is for exercises with sets (bench press, planks). The other kinds track a single value per entry, like body weight or steps.</span>
+                  </span>
+                </div>
                 <select id="metricKind">
                   <option value="quantitative">Quantitative</option>
                   <option value="count">Count</option>
                   <option value="score">Score</option>
                   <option value="strength_session">Strength session</option>
                 </select>
-              </label>
+              </div>
               <label>
                 Name
                 <input type="text" id="metricName" required />
@@ -506,47 +513,84 @@
                 Category (optional)
                 <select id="metricCategory"></select>
               </label>
-              <label id="metricUnitField">
-                Unit
-                <input type="text" id="metricUnit" placeholder="kg, steps, score" />
-              </label>
-              <label id="metricTypeField">
-                Type
+              <div class="form-field" id="metricUnitField">
+                <div class="form-label-row">
+                  <label for="metricUnit">Unit</label>
+                  <span class="form-info">
+                    <button type="button" class="form-info-button" aria-label="About units" aria-expanded="false">?</button>
+                    <span class="form-info-tooltip" role="tooltip">Shown next to your entries, e.g. kg or steps. Suggestions appear from units you already use.</span>
+                  </span>
+                </div>
+                <input type="text" id="metricUnit" placeholder="kg, steps, score" list="metricUnitDatalist" />
+                <datalist id="metricUnitDatalist"></datalist>
+              </div>
+              <div class="form-field" id="metricTypeField">
+                <div class="form-label-row">
+                  <label for="metricType">Type</label>
+                  <span class="form-info">
+                    <button type="button" class="form-info-button" aria-label="About value types" aria-expanded="false">?</button>
+                    <span class="form-info-tooltip" role="tooltip">Decimals for measured values like 72.5 kg, whole numbers for counts like 8 steps, range for ratings like 1–10.</span>
+                  </span>
+                </div>
                 <select id="metricType">
                   <option value="float">Decimal</option>
                   <option value="integer">Whole number</option>
-                  <option value="integer_range">Number in a range</option>
+                  <option value="integer_range">Score in a range</option>
                 </select>
-              </label>
-              <label id="strengthMeasureField" class="hidden">
-                Strength measure
+              </div>
+              <div class="form-field hidden" id="strengthMeasureField">
+                <div class="form-label-row">
+                  <label for="strengthMeasure">Strength measure</label>
+                  <span class="form-info">
+                    <button type="button" class="form-info-button" aria-label="About strength measure" aria-expanded="false">?</button>
+                    <span class="form-info-tooltip" role="tooltip">Repetitions for exercises like bench press (count the movement); duration for timed holds like planks (in seconds).</span>
+                  </span>
+                </div>
                 <select id="strengthMeasure">
-                  <option value="reps">Reps</option>
-                  <option value="duration">Duration</option>
+                  <option value="reps">Repetitions</option>
+                  <option value="duration">Duration (seconds)</option>
                 </select>
-              </label>
-              <label id="strengthLoadRoleField" class="hidden">
-                Load role
+              </div>
+              <div class="form-field hidden" id="strengthLoadRoleField">
+                <div class="form-label-row">
+                  <label for="strengthLoadRole">Load role</label>
+                  <span class="form-info">
+                    <button type="button" class="form-info-button" aria-label="About load role" aria-expanded="false">?</button>
+                    <span class="form-info-tooltip" role="tooltip">Whether you log external weight. No weight: pull-ups. Optional: plank, sometimes with a plate. Required: bench press. Automatic treats weight as optional.</span>
+                  </span>
+                </div>
                 <select id="strengthLoadRole">
-                  <option value="">Default (optional)</option>
-                  <option value="none">None — bodyweight</option>
-                  <option value="optional">Optional — added weight</option>
-                  <option value="required">Required — working weight</option>
+                  <option value="">Automatic</option>
+                  <option value="none">No weight (bodyweight)</option>
+                  <option value="optional">Weight optional</option>
+                  <option value="required">Weight required</option>
                 </select>
-              </label>
-              <label id="strengthUnitField" class="hidden">
-                Load unit
+              </div>
+              <div class="form-field hidden" id="strengthUnitField">
+                <div class="form-label-row">
+                  <label for="strengthUnit">Load unit</label>
+                  <span class="form-info">
+                    <button type="button" class="form-info-button" aria-label="About load unit" aria-expanded="false">?</button>
+                    <span class="form-info-tooltip" role="tooltip">The unit for the weight you log, e.g. kg or lb.</span>
+                  </span>
+                </div>
                 <select id="strengthUnit">
                   <option value="kg">kg</option>
                   <option value="lb">lb</option>
                 </select>
-              </label>
-              <label id="strengthPrimaryField" class="hidden">
-                Home card headline
+              </div>
+              <div class="form-field hidden" id="strengthPrimaryField">
+                <div class="form-label-row">
+                  <label for="strengthPrimary">Home card headline</label>
+                  <span class="form-info">
+                    <button type="button" class="form-info-button" aria-label="About home card headline" aria-expanded="false">?</button>
+                    <span class="form-info-tooltip" role="tooltip">The big number on the home card: reps, weight, or duration. Automatic picks a sensible default from the measure and load role.</span>
+                  </span>
+                </div>
                 <select id="strengthPrimary">
                   <option value="">Automatic</option>
                 </select>
-              </label>
+              </div>
               <div class="metric-edit-buttons">
                 <button id="saveMetricEdit" type="submit" class="primary">Save metric</button>
                 <button type="button" id="cancelMetric" class="secondary">Cancel</button>
