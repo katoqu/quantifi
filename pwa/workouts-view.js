@@ -20,7 +20,28 @@ import {
 
 const CREATE_IMPORTED_METRIC = '__create_new__';
 
-const WORKOUT_CHATBOT_PROMPT = `Help me create a workout for Quantifi. First ask me about my goals, experience, available equipment, schedule, and any relevant limitations. Once you have enough information, create a practical workout and return only valid JSON using this exact structure:
+function buildWorkoutChatbotPrompt(categories, metrics) {
+  const categoryNames = categories
+    .map((category) => String(category.name || '').trim())
+    .filter(Boolean);
+  const categoryList = categoryNames.length
+    ? categoryNames.join(', ')
+    : '(none yet — feel free to suggest new ones)';
+
+  const existingMetrics = metrics
+    .filter((metric) => !metric.isArchived && !metric.nutritionId)
+    .map((metric) => {
+      const kind = metric.metricKind || 'quantitative';
+      const detail = kind === 'strength_session'
+        ? `${kind}, ${metric.strengthMeasure || 'reps'}${metric.unitName ? `, ${metric.unitName}` : ''}`
+        : `${kind}${metric.unitName ? `, ${metric.unitName}` : ''}`;
+      return `- ${metric.name} (${detail})`;
+    });
+  const metricList = existingMetrics.length
+    ? existingMetrics.join('\n')
+    : '(none yet)';
+
+  return `Help me create a workout for Quantifi. First ask me about my goals, experience, available equipment, schedule, and any relevant limitations. Once you have enough information, create a practical workout and return only valid JSON using this exact structure:
 {
   "format": "quantifi-workout",
   "version": 1,
@@ -32,6 +53,7 @@ const WORKOUT_CHATBOT_PROMPT = `Help me create a workout for Quantifi. First ask
         "metric": {
           "name": "Exercise name",
           "description": "Brief description of the exercise and its purpose",
+          "category": "Existing category name",
           "metricKind": "strength_session",
           "strengthMeasure": "reps",
           "unitName": "kg",
@@ -47,11 +69,17 @@ const WORKOUT_CHATBOT_PROMPT = `Help me create a workout for Quantifi. First ask
   }
 }
 
-For each exercise, use a unique stable key, a clear metric name, and optional alternate names in aliases. Always set metricKind to "strength_session" for exercise metrics. Include an optional description explaining the exercise. Use strengthMeasure "reps" with a whole-number targetReps, or "duration" with a positive targetDurationSeconds instead; include exactly one of those target fields. Include targetSets as a positive whole number. Include optional targetTempo as four dash-separated whole numbers (for example "3-1-1-0"). Include unitName only when relevant. Optionally include loadRole as "none", "optional", or "required" to indicate whether load tracking is needed, and strengthPrimary as "reps", "load", or "duration" to set the primary headline metric. Do not include workout logs, personal data, IDs, or target loads.
+My existing metric categories are: ${categoryList}
 
-If I request outcome metrics, include no more than two in outcomeMetrics, each shaped like {"key":"outcome-1","metric":{"name":"Metric name","description":"Optional description","unitName":"unit","unitType":"float","aliases":[]},"direction":"increase"}. Use "increase" or "decrease" for direction. Otherwise leave outcomeMetrics empty.
+My existing metrics are:
+${metricList}
+
+For each exercise, use a unique stable key and a clear metric name. If one of my existing metrics above fits an exercise, reuse its exact name so it maps to the existing metric instead of creating a duplicate; otherwise use a new name. Always set metricKind to "strength_session" for exercise metrics. Include an optional description explaining the exercise. Suggest the best matching category for each metric from my existing categories listed above and confirm the suggestion with me before finalizing; only propose a new category name when none of my existing categories fit. Use strengthMeasure "reps" with a whole-number targetReps, or "duration" with a positive targetDurationSeconds instead; include exactly one of those target fields. Include targetSets as a positive whole number. Include optional targetTempo as four dash-separated whole numbers (for example "3-1-1-0"). Include unitName only when relevant — match the unit of an existing metric when reusing one. Optionally include loadRole as "none", "optional", or "required" to indicate whether load tracking is needed, and strengthPrimary as "reps", "load", or "duration" to set the primary headline metric. Do not include workout logs, personal data, IDs, or target loads.
+
+If I request outcome metrics, include no more than two in outcomeMetrics, each shaped like {"key":"outcome-1","metric":{"name":"Metric name","description":"Optional description","category":"Existing category name","unitName":"unit","unitType":"float","aliases":[]},"direction":"increase"}. Use "increase" or "decrease" for direction. Otherwise leave outcomeMetrics empty.
 
 Do not repeat the same exercise metric in a workout. Return JSON only, without Markdown fences or commentary.`;
+}
 
 const escapeHtml = (value) => String(value ?? '').replace(/[&<>"']/g, (character) => ({
   '&': '&amp;',
@@ -104,6 +132,7 @@ export function mountWorkoutsView(root, {
   let workoutImportFileName = '';
   let workoutImportError = '';
   let workoutImportJson = '';
+  let currentPromptText = '';
   let planSection = 'select';
   let editingPlanId = null;
   let isEditingPlan = false;
@@ -262,6 +291,12 @@ export function mountWorkoutsView(root, {
     `;
   }
 
+  function updatePromptText() {
+    currentPromptText = buildWorkoutChatbotPrompt(categories, metrics);
+    const textarea = root.querySelector('[data-workout-prompt]');
+    if (textarea) textarea.value = currentPromptText;
+  }
+
   function renderWorkoutImport() {
     const review = getWorkoutImportReview();
     const preview = pendingWorkoutImport ? `
@@ -315,7 +350,7 @@ export function mountWorkoutsView(root, {
           <div class="workout-prompt-dialog-content">
             <h2 id="workoutPromptHeading" class="workflow-card-heading">Prompt for your chatbot</h2>
             <p class="muted-text">Copy this prompt into a chatbot. It will ask about your needs, then produce version 1 Quantifi JSON for this importer.</p>
-            <textarea data-workout-prompt readonly rows="18" aria-label="Chatbot prompt">${escapeHtml(WORKOUT_CHATBOT_PROMPT)}</textarea>
+            <textarea data-workout-prompt readonly rows="18" aria-label="Chatbot prompt"></textarea>
             <div class="workout-exercise-actions">
               ${renderButton({ label: 'Copy prompt', variant: 'primary', attributes: { 'data-workout-prompt-copy': true } })}
               ${renderButton({ label: 'Close', attributes: { 'data-workout-prompt-close': true } })}
@@ -1658,6 +1693,11 @@ export function mountWorkoutsView(root, {
       return;
     }
     if (event.target.closest('[data-workout-prompt-open]')) {
+      [metrics, categories] = await Promise.all([
+        listMetrics(false),
+        listCategories(),
+      ]);
+      updatePromptText();
       root.querySelector('[data-workout-prompt-dialog]')?.showModal();
       return;
     }
@@ -1669,7 +1709,7 @@ export function mountWorkoutsView(root, {
       const status = root.querySelector('[data-workout-prompt-status]');
       try {
         if (!navigator.clipboard?.writeText) throw new Error('Clipboard access is unavailable.');
-        await navigator.clipboard.writeText(WORKOUT_CHATBOT_PROMPT);
+        await navigator.clipboard.writeText(currentPromptText);
         status.textContent = 'Prompt copied. Paste it into your chatbot.';
       } catch (error) {
         status.textContent = `Could not copy the prompt: ${error.message} Select the prompt above and copy it manually.`;

@@ -75,6 +75,15 @@ function readStrengthPrimary(value, label) {
   return value;
 }
 
+function readCategory(value, label) {
+  if (value === undefined || value === null || value === '') return null;
+  if (typeof value !== 'string') throw new Error(`The category for ${label} must be a name.`);
+  const category = value.trim();
+  if (!category) return null;
+  if (category.length > 80) throw new Error(`The category for ${label} must be 80 characters or fewer.`);
+  return category;
+}
+
 function readPositiveNumber(value, label, integer = false) {
   if (typeof value !== 'number' || !Number.isFinite(value) || value <= 0
     || (integer && !Number.isInteger(value))) {
@@ -116,6 +125,7 @@ function normalizeExercise(exercise, index, keys, metricKeys) {
     role: 'exercise',
     name,
     description: readDescription(metric.description, name),
+    category: readCategory(metric.category, name),
     metricKind: 'strength_session',
     strengthMeasure,
     unitName: readUnitName(metric.unitName, name),
@@ -164,6 +174,7 @@ function normalizeOutcome(outcome, index, keys, metricKeys) {
     role: 'outcome',
     name,
     description: readDescription(metric.description, name),
+    category: readCategory(metric.category, name),
     metricKind,
     unitType,
     unitName: readUnitName(metric.unitName, name),

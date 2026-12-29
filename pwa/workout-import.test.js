@@ -13,6 +13,7 @@ const workoutFile = {
       metric: {
         name: 'Barbell bench press',
         description: 'Classic upper body push exercise',
+        category: 'Chest',
         strengthMeasure: 'reps',
         unitName: 'kg',
         loadRole: 'required',
@@ -26,6 +27,7 @@ const workoutFile = {
       metric: {
         name: 'Plank',
         description: 'Core stability hold',
+        category: 'Core',
         strengthMeasure: 'duration',
         loadRole: 'none',
         strengthPrimary: 'duration',
@@ -38,6 +40,7 @@ const workoutFile = {
       metric: {
         name: 'Body weight',
         description: 'Morning body weight',
+        category: 'Body',
         unitName: 'kg',
       },
       direction: 'decrease',
@@ -65,10 +68,11 @@ test('parses versioned workout JSON into plan references and metric definitions'
     ],
     outcomeMetrics: [{ metricKey: 'weight', direction: 'decrease' }],
   });
-  assert.deepEqual(parsed.metrics.map(({ key, name, description, metricKind, strengthMeasure, loadRole, strengthPrimary }) => ({
+  assert.deepEqual(parsed.metrics.map(({ key, name, description, category, metricKind, strengthMeasure, loadRole, strengthPrimary }) => ({
     key,
     name,
     description,
+    category,
     metricKind,
     strengthMeasure,
     loadRole,
@@ -78,6 +82,7 @@ test('parses versioned workout JSON into plan references and metric definitions'
       key: 'bench',
       name: 'Barbell bench press',
       description: 'Classic upper body push exercise',
+      category: 'Chest',
       metricKind: 'strength_session',
       strengthMeasure: 'reps',
       loadRole: 'required',
@@ -87,6 +92,7 @@ test('parses versioned workout JSON into plan references and metric definitions'
       key: 'plank',
       name: 'Plank',
       description: 'Core stability hold',
+      category: 'Core',
       metricKind: 'strength_session',
       strengthMeasure: 'duration',
       loadRole: 'none',
@@ -96,6 +102,7 @@ test('parses versioned workout JSON into plan references and metric definitions'
       key: 'weight',
       name: 'Body weight',
       description: 'Morning body weight',
+      category: 'Body',
       metricKind: 'quantitative',
       strengthMeasure: undefined,
       loadRole: undefined,
@@ -118,6 +125,12 @@ test('rejects overly long descriptions', () => {
   const longDescription = structuredClone(workoutFile);
   longDescription.plan.exercises[0].metric.description = 'x'.repeat(501);
   assert.throws(() => parseWorkoutImportJson(JSON.stringify(longDescription)), /500 characters/);
+});
+
+test('rejects overly long category names', () => {
+  const longCategory = structuredClone(workoutFile);
+  longCategory.plan.exercises[0].metric.category = 'x'.repeat(81);
+  assert.throws(() => parseWorkoutImportJson(JSON.stringify(longCategory)), /80 characters/);
 });
 
 test('rejects unsupported versions, duplicate keys, and invalid exercise targets', () => {
