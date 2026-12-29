@@ -523,6 +523,7 @@ export function mountRecipesView(root, { listRecipes, saveRecipe, deleteRecipe }
       pendingImport = null;
       pendingImports = [];
       duplicateRecipe = null;
+      mode = 'library';
       await render();
     });
   };
