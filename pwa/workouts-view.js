@@ -31,8 +31,12 @@ const WORKOUT_CHATBOT_PROMPT = `Help me create a workout for Quantifi. First ask
         "key": "exercise-1",
         "metric": {
           "name": "Exercise name",
+          "description": "Brief description of the exercise and its purpose",
+          "metricKind": "strength_session",
           "strengthMeasure": "reps",
           "unitName": "kg",
+          "loadRole": "optional",
+          "strengthPrimary": "load",
           "aliases": []
         },
         "targetSets": 3,
@@ -43,9 +47,9 @@ const WORKOUT_CHATBOT_PROMPT = `Help me create a workout for Quantifi. First ask
   }
 }
 
-For each exercise, use a unique stable key, a clear metric name, and optional alternate names in aliases. Use strengthMeasure "reps" with a whole-number targetReps, or "duration" with a positive targetDurationSeconds instead; include exactly one of those target fields. Include targetSets as a positive whole number. Include optional targetTempo as four dash-separated whole numbers (for example "3-1-1-0"). Include unitName only when relevant. Do not include workout logs, personal data, IDs, or target loads.
+For each exercise, use a unique stable key, a clear metric name, and optional alternate names in aliases. Always set metricKind to "strength_session" for exercise metrics. Include an optional description explaining the exercise. Use strengthMeasure "reps" with a whole-number targetReps, or "duration" with a positive targetDurationSeconds instead; include exactly one of those target fields. Include targetSets as a positive whole number. Include optional targetTempo as four dash-separated whole numbers (for example "3-1-1-0"). Include unitName only when relevant. Optionally include loadRole as "none", "optional", or "required" to indicate whether load tracking is needed, and strengthPrimary as "reps", "load", or "duration" to set the primary headline metric. Do not include workout logs, personal data, IDs, or target loads.
 
-If I request outcome metrics, include no more than two in outcomeMetrics, each shaped like {"key":"outcome-1","metric":{"name":"Metric name","unitName":"unit","unitType":"float","aliases":[]},"direction":"increase"}. Use "increase" or "decrease" for direction. Otherwise leave outcomeMetrics empty.
+If I request outcome metrics, include no more than two in outcomeMetrics, each shaped like {"key":"outcome-1","metric":{"name":"Metric name","description":"Optional description","unitName":"unit","unitType":"float","aliases":[]},"direction":"increase"}. Use "increase" or "decrease" for direction. Otherwise leave outcomeMetrics empty.
 
 Do not repeat the same exercise metric in a workout. Return JSON only, without Markdown fences or commentary.`;
 

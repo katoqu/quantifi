@@ -12,21 +12,34 @@ const workoutFile = {
       key: 'bench',
       metric: {
         name: 'Barbell bench press',
+        description: 'Classic upper body push exercise',
         strengthMeasure: 'reps',
         unitName: 'kg',
+        loadRole: 'required',
+        strengthPrimary: 'load',
         aliases: ['bench press'],
       },
       targetSets: 3,
       targetReps: 8,
     }, {
       key: 'plank',
-      metric: { name: 'Plank', strengthMeasure: 'duration' },
+      metric: {
+        name: 'Plank',
+        description: 'Core stability hold',
+        strengthMeasure: 'duration',
+        loadRole: 'none',
+        strengthPrimary: 'duration',
+      },
       targetSets: 2,
       targetDurationSeconds: 30,
     }],
     outcomeMetrics: [{
       key: 'weight',
-      metric: { name: 'Body weight', unitName: 'kg' },
+      metric: {
+        name: 'Body weight',
+        description: 'Morning body weight',
+        unitName: 'kg',
+      },
       direction: 'decrease',
     }],
   },
@@ -52,16 +65,59 @@ test('parses versioned workout JSON into plan references and metric definitions'
     ],
     outcomeMetrics: [{ metricKey: 'weight', direction: 'decrease' }],
   });
-  assert.deepEqual(parsed.metrics.map(({ key, name, metricKind, strengthMeasure }) => ({
+  assert.deepEqual(parsed.metrics.map(({ key, name, description, metricKind, strengthMeasure, loadRole, strengthPrimary }) => ({
     key,
     name,
+    description,
     metricKind,
     strengthMeasure,
+    loadRole,
+    strengthPrimary,
   })), [
-    { key: 'bench', name: 'Barbell bench press', metricKind: 'strength_session', strengthMeasure: 'reps' },
-    { key: 'plank', name: 'Plank', metricKind: 'strength_session', strengthMeasure: 'duration' },
-    { key: 'weight', name: 'Body weight', metricKind: 'quantitative', strengthMeasure: undefined },
+    {
+      key: 'bench',
+      name: 'Barbell bench press',
+      description: 'Classic upper body push exercise',
+      metricKind: 'strength_session',
+      strengthMeasure: 'reps',
+      loadRole: 'required',
+      strengthPrimary: 'load',
+    },
+    {
+      key: 'plank',
+      name: 'Plank',
+      description: 'Core stability hold',
+      metricKind: 'strength_session',
+      strengthMeasure: 'duration',
+      loadRole: 'none',
+      strengthPrimary: 'duration',
+    },
+    {
+      key: 'weight',
+      name: 'Body weight',
+      description: 'Morning body weight',
+      metricKind: 'quantitative',
+      strengthMeasure: undefined,
+      loadRole: undefined,
+      strengthPrimary: undefined,
+    },
   ]);
+});
+
+test('rejects invalid loadRole and strengthPrimary values', () => {
+  const invalidLoadRole = structuredClone(workoutFile);
+  invalidLoadRole.plan.exercises[0].metric.loadRole = 'invalid';
+  assert.throws(() => parseWorkoutImportJson(JSON.stringify(invalidLoadRole)), /load role/);
+
+  const invalidStrengthPrimary = structuredClone(workoutFile);
+  invalidStrengthPrimary.plan.exercises[0].metric.strengthPrimary = 'invalid';
+  assert.throws(() => parseWorkoutImportJson(JSON.stringify(invalidStrengthPrimary)), /strength primary/);
+});
+
+test('rejects overly long descriptions', () => {
+  const longDescription = structuredClone(workoutFile);
+  longDescription.plan.exercises[0].metric.description = 'x'.repeat(501);
+  assert.throws(() => parseWorkoutImportJson(JSON.stringify(longDescription)), /500 characters/);
 });
 
 test('rejects unsupported versions, duplicate keys, and invalid exercise targets', () => {

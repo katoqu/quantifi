@@ -103,12 +103,16 @@ export async function saveWorkoutPlanImport({ plan, metricDecisions }) {
           const record = {
             id,
             name,
-            description: null,
+            description: definition.description || null,
             unitName: definition.unitName || null,
             unitType: definition.unitType || 'float',
             metricKind: definition.metricKind,
             ...(definition.role === 'exercise'
-              ? { strengthMeasure: definition.strengthMeasure === 'duration' ? 'duration' : 'reps' }
+              ? {
+                  strengthMeasure: definition.strengthMeasure === 'duration' ? 'duration' : 'reps',
+                  ...(definition.loadRole ? { loadRole: definition.loadRole } : {}),
+                  ...(definition.strengthPrimary ? { strengthPrimary: definition.strengthPrimary } : {}),
+                }
               : {}),
             rangeStart: null,
             rangeEnd: null,

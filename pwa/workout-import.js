@@ -47,6 +47,34 @@ function readUnitName(value, label) {
   return unitName;
 }
 
+function readDescription(value, label) {
+  if (value === undefined || value === null || value === '') return null;
+  if (typeof value !== 'string') throw new Error(`The description for ${label} must be text.`);
+  const description = value.trim();
+  if (!description) return null;
+  if (description.length > 500) throw new Error(`The description for ${label} must be 500 characters or fewer.`);
+  return description;
+}
+
+const LOAD_ROLES = ['none', 'optional', 'required'];
+const HEADLINE_KINDS = ['reps', 'load', 'duration'];
+
+function readLoadRole(value, label) {
+  if (value === undefined || value === null || value === '') return null;
+  if (!LOAD_ROLES.includes(value)) {
+    throw new Error(`The load role for ${label} must be "none", "optional", or "required".`);
+  }
+  return value;
+}
+
+function readStrengthPrimary(value, label) {
+  if (value === undefined || value === null || value === '') return null;
+  if (!HEADLINE_KINDS.includes(value)) {
+    throw new Error(`The strength primary for ${label} must be "reps", "load", or "duration".`);
+  }
+  return value;
+}
+
 function readPositiveNumber(value, label, integer = false) {
   if (typeof value !== 'number' || !Number.isFinite(value) || value <= 0
     || (integer && !Number.isInteger(value))) {
@@ -87,10 +115,13 @@ function normalizeExercise(exercise, index, keys, metricKeys) {
     key: metricKey,
     role: 'exercise',
     name,
+    description: readDescription(metric.description, name),
     metricKind: 'strength_session',
     strengthMeasure,
     unitName: readUnitName(metric.unitName, name),
     aliases: readAliases(metric.aliases, name),
+    ...(metric.loadRole !== undefined ? { loadRole: readLoadRole(metric.loadRole, name) } : {}),
+    ...(metric.strengthPrimary !== undefined ? { strengthPrimary: readStrengthPrimary(metric.strengthPrimary, name) } : {}),
   };
   return {
     metricKey,
@@ -132,6 +163,7 @@ function normalizeOutcome(outcome, index, keys, metricKeys) {
     key: metricKey,
     role: 'outcome',
     name,
+    description: readDescription(metric.description, name),
     metricKind,
     unitType,
     unitName: readUnitName(metric.unitName, name),
