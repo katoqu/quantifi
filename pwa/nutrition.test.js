@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import {
+  buildNutritionPrompt,
   formatNutrientTrendVerdict,
   getEffectiveNutritionTarget,
   getNutritionTargetRevisionsForPeriod,
@@ -224,4 +225,22 @@ test('formatNutrientTrendVerdict handles partial target coverage and singular da
     ),
     'Avg 130.0 g/day vs ≥ 120.0 g — 10.0 g above'
   );
+});
+
+test('builds a nutrition tracking prompt with all nutrient keys', () => {
+  const prompt = buildNutritionPrompt();
+  for (const nutrient of NUTRIENTS) {
+    assert.ok(prompt.includes(`"${nutrient.key}"`), `prompt missing key ${nutrient.key}`);
+  }
+  assert.match(prompt, /COMPLETE updated array/);
+  assert.match(prompt, /One record per date/);
+  assert.doesNotMatch(prompt, /standard meals/);
+});
+
+test('includes standard meals in the prompt when provided', () => {
+  const meals = [{ name: 'Oatmeal', calories: 400, protein_g: 15, carbs_g: 60, fat_g: 10 }];
+  const prompt = buildNutritionPrompt(meals);
+  assert.match(prompt, /My standard meals/);
+  assert.match(prompt, /"name": "Oatmeal"/);
+  assert.match(prompt, /"calories": 400/);
 });

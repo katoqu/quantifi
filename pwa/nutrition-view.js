@@ -1,4 +1,5 @@
 import {
+  buildNutritionPrompt,
   formatNutrientValue,
   filterNutritionDaysForPeriod,
   getNutritionPreviewRecords,
@@ -64,17 +65,12 @@ export function mountNutritionView(root, {
 
   function setSection(section) {
     const isTrends = section === 'trends';
-    const isMore = section === 'more';
-    const isTargets = section === 'targets';
-    const isHistory = section === 'history';
     const isAdd = section === 'add';
+    const isTargets = section === 'targets';
     element('nutritionTrendsHome')?.classList.toggle('hidden', !isTrends);
     element('nutritionAddSection')?.classList.toggle('hidden', !isAdd);
-    element('nutritionMoreSection')?.classList.toggle('hidden', !(isMore || isTargets || isHistory));
-    element('nutritionFlowBack')?.classList.toggle('hidden', isTrends);
-    element('nutritionMoreChooser')?.closest('.panel')?.classList.toggle('hidden', !isMore);
     element('nutritionTargetsSection')?.classList.toggle('hidden', !isTargets);
-    element('nutritionHistorySection')?.classList.toggle('hidden', !isHistory);
+    element('nutritionFlowBack')?.classList.toggle('hidden', isTrends);
   }
 
   function setAddMode(mode) {
@@ -161,7 +157,6 @@ export function mountNutritionView(root, {
     chartTargets = targets;
     renderTrends(days, targets);
     await renderTargets(targets);
-    renderHistory(days);
     renderVisibility();
   }
 
@@ -192,22 +187,6 @@ export function mountNutritionView(root, {
     });
   }
 
-  function renderHistory(days) {
-    const container = element('nutritionHistory');
-    container.replaceChildren();
-    if (!days.length) {
-      container.innerHTML = '<p class="muted-text">No nutrition days yet.</p>';
-      return;
-    }
-    days.forEach((day) => {
-      const card = document.createElement('article');
-      card.className = 'nutrition-record';
-      card.innerHTML = `<div class="nutrition-record-heading"><h4>${escapeHtml(formatDate(day.date))}</h4><button type="button" class="secondary" data-edit-nutrition-date="${day.date}">Edit</button></div><div class="nutrition-values"></div>`;
-      appendValues(card.querySelector('.nutrition-values'), day.values, visibleNutrients);
-      container.append(card);
-    });
-  }
-
   function renderVisibility() {
     const container = element('nutritionVisibilitySettings');
     container.replaceChildren();
@@ -227,10 +206,25 @@ export function mountNutritionView(root, {
   element('nutritionDate').value = localDateString();
 
   element('nutritionImportChip')?.addEventListener('click', () => { setSection('add'); setAddMode('import'); });
-  element('nutritionMoreChip')?.addEventListener('click', () => setSection('more'));
   element('nutritionManualChip')?.addEventListener('click', () => { setSection('add'); setAddMode('manual'); });
   element('nutritionTargetsChip')?.addEventListener('click', () => setSection('targets'));
-  element('nutritionHistoryChip')?.addEventListener('click', () => setSection('history'));
+  element('nutritionAiPromptChip')?.addEventListener('click', () => {
+    root.querySelector('[data-nutrition-prompt]').value = buildNutritionPrompt();
+    root.querySelector('[data-nutrition-prompt-dialog]').showModal();
+  });
+  root.querySelector('[data-nutrition-prompt-close]')?.addEventListener('click', () => {
+    root.querySelector('[data-nutrition-prompt-dialog]').close();
+  });
+  root.querySelector('[data-nutrition-prompt-copy]')?.addEventListener('click', async () => {
+    const status = root.querySelector('[data-nutrition-prompt-status]');
+    try {
+      if (!navigator.clipboard?.writeText) throw new Error('Clipboard access is unavailable.');
+      await navigator.clipboard.writeText(root.querySelector('[data-nutrition-prompt]').value);
+      status.textContent = 'Prompt copied. Paste it into a new LLM chat.';
+    } catch (error) {
+      status.textContent = `Could not copy the prompt: ${error.message} Select the prompt above and copy it manually.`;
+    }
+  });
   element('nutritionFlowBack')?.addEventListener('click', () => setSection('trends'));
   element('nutritionPeriodControl').addEventListener('click', (event) => {
     const button = event.target.closest('.segment');
@@ -275,19 +269,7 @@ export function mountNutritionView(root, {
     pendingImport = null;
     element('nutritionImportPreview').classList.add('hidden');
   });
-  element('nutritionHistory').addEventListener('click', async (event) => {
-    const button = event.target.closest('[data-edit-nutrition-date]');
-    if (!button) return;
-    const day = (await listNutritionDays()).find((item) => item.date === button.dataset.editNutritionDate);
-    if (!day) return;
-    setSection('add');
-    setAddMode('manual');
-    element('nutritionDate').value = day.date;
-    NUTRIENTS.forEach((nutrient) => {
-      element('nutritionValueFields').querySelector(`#nutrition-${nutrient.id}`).value = day.values[nutrient.id] ?? '';
-    });
-  });
-  [element('nutritionHistory'), element('nutritionTargetHistory'), element('nutritionCurrentTargets')].forEach((container) => {
+  [element('nutritionTargetHistory'), element('nutritionCurrentTargets')].forEach((container) => {
     container?.addEventListener('click', async (event) => {
       const button = event.target.closest('[data-edit-nutrition-target]');
       if (!button) return;

@@ -243,7 +243,9 @@
               <div class="home-create-toolbar">
                 <div class="home-create-actions">
                   <button id="nutritionImportChip" class="selected-metric-chip home-create-chip" type="button">Import nutrition values</button>
-                  <button id="nutritionMoreChip" class="selected-metric-chip home-create-chip" type="button">More</button>
+                  <button id="nutritionManualChip" class="selected-metric-chip home-create-chip" type="button">Manual entry</button>
+                  <button id="nutritionTargetsChip" class="selected-metric-chip home-create-chip" type="button">Targets</button>
+                  <button id="nutritionAiPromptChip" class="selected-metric-chip home-create-chip" type="button">AI prompt</button>
                 </div>
               </div>
             </div>
@@ -309,16 +311,6 @@
             </div>
           </div>
 
-          <div id="nutritionMoreSection" class="nutrition-section hidden" data-nutrition-page="more">
-            <div id="nutritionMoreChooser" class="panel">
-              <h2 class="workflow-card-heading">More</h2>
-              <div class="home-create-actions">
-                <button id="nutritionManualChip" class="selected-metric-chip home-create-chip" type="button">Manual entry</button>
-                <button id="nutritionTargetsChip" class="selected-metric-chip home-create-chip" type="button">Targets</button>
-                <button id="nutritionHistoryChip" class="selected-metric-chip home-create-chip" type="button">History</button>
-              </div>
-            </div>
-
           <div id="nutritionTargetsSection" class="panel nutrition-section hidden" data-nutrition-section="targets">
             <p class="muted-text">Targets have an effective date. Changing one keeps the previous target in history.</p>
             <div id="nutritionCurrentTargets" class="nutrition-record-list"></div>
@@ -369,11 +361,18 @@
             </details>
           </div>
 
-          <div id="nutritionHistorySection" class="panel nutrition-section hidden" data-nutrition-section="history">
-            <div id="nutritionHistory" class="nutrition-record-list"></div>
-          </div>
-
-          </div>
+          <dialog class="workout-prompt-dialog" data-nutrition-prompt-dialog aria-labelledby="nutritionPromptHeading">
+            <div class="workout-prompt-dialog-content">
+              <h2 id="nutritionPromptHeading" class="workflow-card-heading">Prompt for your LLM</h2>
+              <p class="muted-text">Copy this prompt into a new LLM chat and follow its instructions. Paste the JSON array it returns into "Import nutrition values".</p>
+              <textarea data-nutrition-prompt readonly rows="22" aria-label="Nutrition tracking prompt"></textarea>
+              <div class="workout-exercise-actions">
+                <button type="button" class="primary" data-nutrition-prompt-copy>Copy prompt</button>
+                <button type="button" class="secondary" data-nutrition-prompt-close>Close</button>
+              </div>
+              <p data-nutrition-prompt-status aria-live="polite"></p>
+            </div>
+          </dialog>
         </section>
 
         <section id="view-log" class="view">

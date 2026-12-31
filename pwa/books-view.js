@@ -3,7 +3,7 @@ import { parseBooksJson } from './books-import.js';
 import { escapeHtml, safeLink } from './dom-utils.js';
 import { icon } from './icons.js';
 import { renderActionCard } from './action-card.js';
-import { filterBooks, findBookDuplicate, planBookImport, sortBooks } from './books-model.js';
+import { buildRecommendationPrompt, filterBooks, findBookDuplicate, planBookImport, sortBooks } from './books-model.js';
 
 export function mountBooksView(root, { listBooks, saveBook, deleteBook }) {
   let books = [];
@@ -75,7 +75,7 @@ export function mountBooksView(root, { listBooks, saveBook, deleteBook }) {
           <div class="home-create-actions">
             ${renderButton({ label: 'New book', variant: 'selected-metric-chip home-create-chip', attributes: { 'data-new-book': true } })}
             ${renderButton({ label: 'Import JSON', variant: 'selected-metric-chip home-create-chip', attributes: { 'data-import-books': true } })}
-            ${renderButton({ label: 'Copy read JSON', variant: 'selected-metric-chip home-create-chip', attributes: { 'data-copy-read-books': true } })}
+            ${renderButton({ label: 'Recommendation prompt', variant: 'selected-metric-chip home-create-chip', attributes: { 'data-book-prompt-open': true } })}
           </div>
         </div>
       </div>
@@ -97,6 +97,18 @@ export function mountBooksView(root, { listBooks, saveBook, deleteBook }) {
         </label>
         <div class="list recipe-list"></div>
       </div>
+      <dialog class="workout-prompt-dialog" data-book-prompt-dialog aria-labelledby="bookPromptHeading">
+        <div class="workout-prompt-dialog-content">
+          <h2 id="bookPromptHeading" class="workflow-card-heading">Prompt for your LLM</h2>
+          <p class="muted-text">Copy this prompt into your LLM and follow its instructions. It contains your read books and to-read list.</p>
+          <textarea data-book-prompt readonly rows="22" aria-label="Book recommendation prompt"></textarea>
+          <div class="workout-exercise-actions">
+            ${renderButton({ label: 'Copy prompt', variant: 'primary', attributes: { 'data-book-prompt-copy': true } })}
+            ${renderButton({ label: 'Close', attributes: { 'data-book-prompt-close': true } })}
+          </div>
+          <p data-book-prompt-status aria-live="polite"></p>
+        </div>
+      </dialog>
     `;
     renderBookList(root.querySelector('.recipe-list'));
   }
@@ -205,13 +217,23 @@ export function mountBooksView(root, { listBooks, saveBook, deleteBook }) {
       renderImport();
       return;
     }
-    if (event.target.closest('[data-copy-read-books]')) {
-      const readBooks = books.filter((book) => book.status === 'read');
+    if (event.target.closest('[data-book-prompt-open]')) {
+      root.querySelector('[data-book-prompt]').value = buildRecommendationPrompt(books);
+      root.querySelector('[data-book-prompt-dialog]').showModal();
+      return;
+    }
+    if (event.target.closest('[data-book-prompt-close]')) {
+      root.querySelector('[data-book-prompt-dialog]').close();
+      return;
+    }
+    if (event.target.closest('[data-book-prompt-copy]')) {
+      const status = root.querySelector('[data-book-prompt-status]');
       try {
-        await navigator.clipboard.writeText(JSON.stringify(readBooks, null, 2));
-        event.target.closest('[data-copy-read-books]').textContent = 'Copied';
-      } catch {
-        window.alert('Clipboard access is unavailable.');
+        if (!navigator.clipboard?.writeText) throw new Error('Clipboard access is unavailable.');
+        await navigator.clipboard.writeText(root.querySelector('[data-book-prompt]').value);
+        status.textContent = 'Prompt copied. Paste it into your LLM.';
+      } catch (error) {
+        status.textContent = `Could not copy the prompt: ${error.message} Select the prompt above and copy it manually.`;
       }
       return;
     }

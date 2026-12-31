@@ -93,3 +93,36 @@ export function sortBooks(books, sortOrder = 'recent') {
     return String(a.title || '').localeCompare(String(b.title || ''), undefined, { sensitivity: 'base' });
   });
 }
+
+export function buildRecommendationPrompt(books) {
+  const read = books
+    .filter((book) => book.status === 'read')
+    .map((book) => ({
+      title: book.title,
+      author: book.author,
+      ...(book.rating ? { rating: book.rating } : {}),
+      ...(book.genres?.length ? { genres: book.genres } : {}),
+      ...(book.comment ? { comment: book.comment } : {}),
+    }));
+  const toRead = books
+    .filter((book) => book.status === 'to read')
+    .map((book) => ({
+      title: book.title,
+      author: book.author,
+      ...(book.genres?.length ? { genres: book.genres } : {}),
+    }));
+
+  return `I track my books in an app. Here is my library as JSON.
+
+Books I have read (rating 1-5, genres, comment):
+${JSON.stringify(read, null, 2)}
+
+My to-read list:
+${JSON.stringify(toRead, null, 2)}
+
+Start a dialog with me to recommend ONE new book I would likely enjoy:
+- Never recommend a book that is already on my lists.
+- Ask me up to two short questions about my taste or current mood, then give one concrete recommendation: title, author, and why it fits my taste.
+- Respond in the language of my book titles.
+- When I accept a recommendation, output it as a JSON array I can paste into my app's book import: [{"title": "...", "author": "...", "status": "to read", "genres": ["..."], "link": "..."}].`;
+}

@@ -49,7 +49,7 @@ import {
   getRecentMetricIds,
   sortMetricsByRecentEntry,
 } from './metric-filters.js';
-import { generateComparisonSvgChart, generateNutritionSvgChart, generateSvgChart, renderSparkline } from './chart.js';
+import { generateComparisonSvgChart, generateSvgChart, renderSparkline } from './chart.js';
 import { mountStrengthSetEditor, normalizeStrengthSet } from './strength-set-editor.js';
 import { icon } from './icons.js';
 import { renderActionCard } from './action-card.js';
@@ -77,14 +77,9 @@ import {
 } from './tab-settings.js';
 import { mountHoldTimerSettings } from './hold-timer.js';
 import {
-  formatNutrientValue,
-  filterNutritionDaysForPeriod,
-  getNutritionPreviewRecords,
   NUTRIENTS,
-  parseNutritionImportJson,
   RESERVED_NUTRITION_METRIC_NAMES,
   formatNutritionTarget,
-  NUTRITION_TARGET_TYPES,
 } from './nutrition.js';
 
 const ui = {
@@ -176,55 +171,7 @@ const ui = {
   cancelCategory: document.querySelector('#cancelCategory'),
   changeList: document.querySelector('#changeList'),
   workoutApp: document.querySelector('#workoutApp'),
-  nutritionJsonInput: document.querySelector('#nutritionJsonInput'),
-  nutritionTrendsHome: document.querySelector('#nutritionTrendsHome'),
-  nutritionFlowBack: document.querySelector('#nutritionFlowBack'),
-  nutritionImportChip: document.querySelector('#nutritionImportChip'),
-  nutritionMoreChip: document.querySelector('#nutritionMoreChip'),
-  nutritionMoreChooser: document.querySelector('#nutritionMoreChooser'),
-  nutritionManualChip: document.querySelector('#nutritionManualChip'),
-  nutritionTargetsChip: document.querySelector('#nutritionTargetsChip'),
-  nutritionHistoryChip: document.querySelector('#nutritionHistoryChip'),
-  nutritionAddSection: document.querySelector('#nutritionAddSection'),
-  nutritionTrendsSection: document.querySelector('#nutritionTrendsSection'),
-  nutritionMoreSection: document.querySelector('#nutritionMoreSection'),
-  nutritionTargetsSection: document.querySelector('#nutritionTargetsSection'),
-  nutritionHistorySection: document.querySelector('#nutritionHistorySection'),
-  nutritionImportSection: document.querySelector('#nutritionImportSection'),
-  nutritionManualSection: document.querySelector('#nutritionManualSection'),
-  nutritionReviewJsonButton: document.querySelector('#nutritionReviewJsonButton'),
-  nutritionImportButton: document.querySelector('#nutritionImportButton'),
-  nutritionImportFile: document.querySelector('#nutritionImportFile'),
-  nutritionImportPreview: document.querySelector('#nutritionImportPreview'),
-  nutritionImportSummary: document.querySelector('#nutritionImportSummary'),
-  nutritionImportWarning: document.querySelector('#nutritionImportWarning'),
-  nutritionImportRecords: document.querySelector('#nutritionImportRecords'),
-  nutritionConfirmImport: document.querySelector('#nutritionConfirmImport'),
-  nutritionCancelImport: document.querySelector('#nutritionCancelImport'),
-  nutritionDayForm: document.querySelector('#nutritionDayForm'),
   nutritionDate: document.querySelector('#nutritionDate'),
-  nutritionValueFields: document.querySelector('#nutritionValueFields'),
-  nutritionNewDayButton: document.querySelector('#nutritionNewDayButton'),
-  nutritionEditorHeading: document.querySelector('#nutritionEditorHeading'),
-  nutritionCurrentTargets: document.querySelector('#nutritionCurrentTargets'),
-  nutritionTargetHistory: document.querySelector('#nutritionTargetHistory'),
-  nutritionTargetForm: document.querySelector('#nutritionTargetForm'),
-  nutritionTargetFormHeading: document.querySelector('#nutritionTargetFormHeading'),
-  nutritionTargetNutrient: document.querySelector('#nutritionTargetNutrient'),
-  nutritionTargetType: document.querySelector('#nutritionTargetType'),
-  nutritionTargetSingleValueField: document.querySelector('#nutritionTargetSingleValueField'),
-  nutritionTargetSingleValueLabel: document.querySelector('#nutritionTargetSingleValueLabel'),
-  nutritionTargetValue: document.querySelector('#nutritionTargetValue'),
-  nutritionTargetRangeFields: document.querySelector('#nutritionTargetRangeFields'),
-  nutritionTargetMinValue: document.querySelector('#nutritionTargetMinValue'),
-  nutritionTargetMaxValue: document.querySelector('#nutritionTargetMaxValue'),
-  nutritionTargetEffectiveFrom: document.querySelector('#nutritionTargetEffectiveFrom'),
-  nutritionTargetNote: document.querySelector('#nutritionTargetNote'),
-  nutritionTargetClearButton: document.querySelector('#nutritionTargetClearButton'),
-  nutritionVisibilitySettings: document.querySelector('#nutritionVisibilitySettings'),
-  nutritionHistory: document.querySelector('#nutritionHistory'),
-  nutritionPeriodControl: document.querySelector('#nutritionPeriodControl'),
-  nutritionChartContainer: document.querySelector('#nutritionChartContainer'),
   statsSummary: document.querySelector('#statsSummary'),
   entryForm: document.querySelector('#entryForm'),
   changeForm: document.querySelector('#changeForm'),
@@ -374,7 +321,6 @@ let editingEventId = null;
 let endingEventId = null;
 let revivingEventId = null;
 let editingEntryId = null;
-let pendingNutritionImport = null;
 const NUTRITION_VISIBILITY_KEY = 'quantifi-nutrition-visible-nutrients';
 const NUTRITION_VISIBILITY_MIGRATION_KEY = 'quantifi-nutrition-vegetables-visible-migrated';
 let visibleNutritionNutrients = loadVisibleNutritionNutrients();
@@ -405,9 +351,6 @@ let activeVizSettings = {
   period: 'Month',
   strengthAgg: 'Max Load',
 };
-let activeNutritionPeriod = 'Month';
-let nutritionChartDays = [];
-let nutritionChartTargets = [];
 
 function renderMarkdown(text) {
   if (!text) return '';
@@ -575,88 +518,6 @@ function localDateString(date = new Date()) {
   return `${year}-${month}-${day}`;
 }
 
-function initializeNutritionForm() {
-  ui.nutritionValueFields.replaceChildren();
-  NUTRIENTS.forEach((nutrient) => {
-    const label = document.createElement('label');
-    label.textContent = `${nutrient.label} (${nutrient.unit})`;
-    const input = document.createElement('input');
-    input.id = `nutrition-${nutrient.id}`;
-    input.type = 'number';
-    input.min = '0';
-    input.step = nutrient.decimals ? 'any' : '1';
-    input.inputMode = 'decimal';
-    input.placeholder = 'Unknown';
-    input.autocomplete = 'off';
-    label.append(input);
-    ui.nutritionValueFields.append(label);
-  });
-}
-
-function formatNutritionDate(date) {
-  return new Date(`${date}T12:00:00`).toLocaleDateString(undefined, {
-    year: 'numeric',
-    month: 'short',
-    day: 'numeric',
-  });
-}
-
-function appendNutritionValues(container, values, nutrientIds = null) {
-  const nutrients = NUTRIENTS.filter((nutrient) => !nutrientIds || nutrientIds.has(nutrient.id));
-  nutrients.forEach((nutrient) => {
-    const value = values[nutrient.id];
-    if (value === null || value === undefined) return;
-    const item = document.createElement('span');
-    item.className = 'nutrition-value';
-    item.textContent = `${nutrient.label}: ${formatNutrientValue(value, nutrient)}`;
-    container.append(item);
-  });
-}
-
-function initializeNutritionTargetForm() {
-  ui.nutritionTargetNutrient.innerHTML = NUTRIENTS
-    .map((nutrient) => `<option value="${nutrient.id}">${nutrient.label} (${nutrient.unit})</option>`)
-    .join('');
-  ui.nutritionTargetEffectiveFrom.value = localDateString();
-  updateNutritionTargetFields();
-}
-
-function updateNutritionTargetFields() {
-  const type = ui.nutritionTargetType.value;
-  const nutrient = NUTRIENTS.find((item) => item.id === ui.nutritionTargetNutrient.value);
-  const range = type === 'range';
-  ui.nutritionTargetRangeFields.classList.toggle('hidden', !range);
-  ui.nutritionTargetSingleValueField.classList.toggle('hidden', range);
-  ui.nutritionTargetValue.required = !range;
-  ui.nutritionTargetMinValue.required = range;
-  ui.nutritionTargetMaxValue.required = range;
-  const typeLabel = NUTRITION_TARGET_TYPES.find((item) => item.id === type)?.label || 'Target';
-  ui.nutritionTargetSingleValueLabel.textContent = `${typeLabel} (${nutrient?.unit || ''})`;
-  ui.nutritionTargetMinValue.parentElement.firstChild.textContent = `Minimum (${nutrient?.unit || ''})`;
-  ui.nutritionTargetMaxValue.parentElement.firstChild.textContent = `Maximum (${nutrient?.unit || ''})`;
-}
-
-function editNutritionTarget(target) {
-  setNutritionSection('targets');
-  ui.nutritionTargetNutrient.value = target.nutrientId;
-  ui.nutritionTargetType.value = target.type;
-  ui.nutritionTargetValue.value = target.value ?? '';
-  ui.nutritionTargetMinValue.value = target.minValue ?? '';
-  ui.nutritionTargetMaxValue.value = target.maxValue ?? '';
-  ui.nutritionTargetEffectiveFrom.value = target.effectiveFrom;
-  ui.nutritionTargetNote.value = target.note || '';
-  ui.nutritionTargetFormHeading.textContent = `Change ${NUTRIENTS.find((item) => item.id === target.nutrientId)?.label || 'nutrition'} target`;
-  updateNutritionTargetFields();
-  ui.nutritionTargetForm.scrollIntoView({ behavior: 'smooth', block: 'center' });
-}
-
-function resetNutritionTargetForm() {
-  ui.nutritionTargetForm.reset();
-  ui.nutritionTargetEffectiveFrom.value = localDateString();
-  ui.nutritionTargetFormHeading.textContent = 'Add or change a target';
-  updateNutritionTargetFields();
-}
-
 function getEffectiveNutritionTargets(targets, date = localDateString()) {
   const effectiveTargets = new Map();
   targets
@@ -664,207 +525,6 @@ function getEffectiveNutritionTargets(targets, date = localDateString()) {
     .sort((a, b) => a.effectiveFrom.localeCompare(b.effectiveFrom))
     .forEach((target) => effectiveTargets.set(target.nutrientId, target));
   return effectiveTargets;
-}
-
-async function renderNutritionTargets() {
-  const targets = await listNutritionTargets();
-  const today = localDateString();
-  const effectiveTargets = getEffectiveNutritionTargets(targets, today);
-  ui.nutritionCurrentTargets.replaceChildren();
-  ui.nutritionTargetHistory.replaceChildren();
-
-  NUTRIENTS.forEach((nutrient) => {
-    const applicable = effectiveTargets.get(nutrient.id);
-    const card = document.createElement('article');
-    card.className = 'nutrition-target-row';
-    const heading = document.createElement('div');
-    heading.className = 'nutrition-record-heading';
-    const title = document.createElement('h4');
-    title.textContent = nutrient.label;
-    heading.append(title);
-    if (applicable) {
-      const edit = document.createElement('button');
-      edit.type = 'button';
-      edit.className = 'secondary';
-      edit.dataset.editNutritionTarget = applicable.id;
-      edit.textContent = 'Edit';
-      heading.append(edit);
-    }
-    const value = document.createElement('p');
-    value.className = applicable ? 'nutrition-target-value' : 'nutrition-target-value muted-text';
-    value.textContent = applicable ? formatNutritionTarget(applicable, nutrient) : 'No target set';
-    const date = document.createElement('span');
-    date.className = 'nutrition-target-date muted-text';
-    date.textContent = applicable ? `Since ${formatNutritionDate(applicable.effectiveFrom)}` : '';
-    card.append(heading, value);
-    if (applicable) card.append(date);
-    ui.nutritionCurrentTargets.append(card);
-  });
-
-  if (!targets.length) {
-    const empty = document.createElement('p');
-    empty.className = 'muted-text';
-    empty.textContent = 'No target history yet.';
-    ui.nutritionTargetHistory.append(empty);
-    return;
-  }
-
-  targets.slice().sort((a, b) => (
-    b.effectiveFrom.localeCompare(a.effectiveFrom)
-    || a.nutrientId.localeCompare(b.nutrientId)
-  )).forEach((target) => {
-    const nutrient = NUTRIENTS.find((item) => item.id === target.nutrientId);
-    const card = document.createElement('article');
-    card.className = 'nutrition-record';
-    const heading = document.createElement('div');
-    heading.className = 'nutrition-record-heading';
-    const title = document.createElement('h4');
-    title.textContent = `${nutrient.label} · ${formatNutritionDate(target.effectiveFrom)}`;
-    const edit = document.createElement('button');
-    edit.type = 'button';
-    edit.className = 'secondary';
-    edit.dataset.editNutritionTarget = target.id;
-    edit.textContent = 'Edit';
-    heading.append(title, edit);
-    const value = document.createElement('p');
-    value.className = 'muted-text';
-    value.textContent = formatNutritionTarget(target, nutrient);
-    card.append(heading, value);
-    if (target.note) {
-      const note = document.createElement('p');
-      note.textContent = target.note;
-      card.append(note);
-    }
-    ui.nutritionTargetHistory.append(card);
-  });
-}
-
-async function renderNutrition() {
-  const [days, targets] = await Promise.all([listNutritionDays(), listNutritionTargets()]);
-  nutritionChartDays = days;
-  nutritionChartTargets = targets;
-  await renderNutritionTargets();
-  ui.nutritionHistory.replaceChildren();
-  ui.nutritionVisibilitySettings.replaceChildren();
-  renderNutritionTrends(days, targets);
-
-  NUTRIENTS.forEach((nutrient) => {
-    const label = document.createElement('label');
-    label.className = 'checkbox-label nutrition-visibility-option';
-    const checkbox = document.createElement('input');
-    checkbox.type = 'checkbox';
-    checkbox.checked = visibleNutritionNutrients.has(nutrient.id);
-    checkbox.dataset.nutrientId = nutrient.id;
-    label.append(checkbox, document.createTextNode(nutrient.label));
-    ui.nutritionVisibilitySettings.append(label);
-  });
-
-  if (!days.length) {
-    const empty = document.createElement('p');
-    empty.className = 'muted-text';
-    empty.textContent = 'No nutrition days yet. Import your Gemini JSON or add a day from Add > Manual entry.';
-    ui.nutritionHistory.append(empty);
-    return;
-  }
-
-  days.forEach((day) => {
-    const card = document.createElement('article');
-    card.className = 'nutrition-record';
-    const heading = document.createElement('div');
-    heading.className = 'nutrition-record-heading';
-    const title = document.createElement('h4');
-    title.textContent = formatNutritionDate(day.date);
-    const edit = document.createElement('button');
-    edit.type = 'button';
-    edit.className = 'secondary';
-    edit.dataset.editNutritionDate = day.date;
-    edit.textContent = 'Edit';
-    heading.append(title, edit);
-    const values = document.createElement('div');
-    values.className = 'nutrition-values';
-    appendNutritionValues(values, day.values, visibleNutritionNutrients);
-    if (!values.childElementCount) {
-      const empty = document.createElement('span');
-      empty.className = 'muted-text';
-      empty.textContent = 'No visible nutrient values for this day.';
-      values.append(empty);
-    }
-    card.append(heading, values);
-    ui.nutritionHistory.append(card);
-  });
-}
-
-function renderNutritionTrends(days, targets = []) {
-  ui.nutritionPeriodControl.querySelectorAll('.segment').forEach((button) => {
-    const isActive = button.dataset.period === activeNutritionPeriod;
-    button.classList.toggle('active', isActive);
-    button.setAttribute('aria-pressed', String(isActive));
-  });
-  ui.nutritionChartContainer.innerHTML = generateNutritionSvgChart(
-    filterNutritionDaysForPeriod(days, activeNutritionPeriod),
-    targets
-  );
-}
-
-async function showNutritionImportPreview(parsed) {
-  pendingNutritionImport = parsed;
-  setNutritionSection('add');
-  setNutritionAddMode('import');
-  ui.nutritionImportRecords.replaceChildren();
-  const preview = getNutritionPreviewRecords(parsed.records);
-  let days;
-  try {
-    days = await listNutritionDays();
-  } catch (error) {
-    pendingNutritionImport = null;
-    ui.nutritionImportPreview.classList.add('hidden');
-    window.alert(`Could not load existing nutrition days: ${error.message}`);
-    return;
-  }
-  const existingDates = new Set(days.map((day) => day.date));
-  preview.records.forEach((record) => {
-    const card = document.createElement('article');
-    card.className = 'nutrition-record';
-    const heading = document.createElement('h4');
-    heading.textContent = `${formatNutritionDate(record.date)}${existingDates.has(record.date) ? ' — will replace existing day' : ''}`;
-    const values = document.createElement('div');
-    values.className = 'nutrition-values';
-    appendNutritionValues(values, record.values);
-    card.append(heading, values);
-    ui.nutritionImportRecords.append(card);
-  });
-
-  const omittedSummary = preview.omittedCount
-    ? ` Showing ${preview.records.length}; ${preview.omittedCount} additional day${preview.omittedCount === 1 ? '' : 's'} omitted from preview.`
-    : '';
-  ui.nutritionImportSummary.textContent = `${preview.totalCount} day${preview.totalCount === 1 ? '' : 's'} ready to import.${omittedSummary} Existing dates will be replaced; other dates are unchanged.`;
-  if (parsed.unknownFields.length) {
-    ui.nutritionImportWarning.textContent = `Unrecognized fields will be ignored: ${parsed.unknownFields.join(', ')}.`;
-    ui.nutritionImportWarning.classList.remove('hidden');
-  } else {
-    ui.nutritionImportWarning.classList.add('hidden');
-    ui.nutritionImportWarning.textContent = '';
-  }
-  ui.nutritionImportPreview.classList.remove('hidden');
-}
-
-function resetNutritionImportPreview() {
-  pendingNutritionImport = null;
-  ui.nutritionImportFile.value = '';
-  ui.nutritionImportPreview.classList.add('hidden');
-  ui.nutritionImportRecords.replaceChildren();
-}
-
-function editNutritionDay(day) {
-  setNutritionSection('add');
-  setNutritionAddMode('manual');
-  ui.nutritionDate.value = day.date;
-  NUTRIENTS.forEach((nutrient) => {
-    const input = ui.nutritionValueFields.querySelector(`#nutrition-${nutrient.id}`);
-    input.value = day.values[nutrient.id] ?? '';
-  });
-  ui.nutritionEditorHeading.textContent = `Edit nutrition for ${formatNutritionDate(day.date)}`;
-  ui.nutritionDayForm.scrollIntoView({ behavior: 'smooth', block: 'center' });
 }
 
 function setWorkflowSection(viewName, sectionAttribute, buttonAttribute, selectedSection, scope = null) {
@@ -877,28 +537,6 @@ function setWorkflowSection(viewName, sectionAttribute, buttonAttribute, selecte
   root.querySelectorAll(`[${sectionAttribute}]`).forEach((section) => {
     section.classList.toggle('hidden', section.getAttribute(sectionAttribute) !== selectedSection);
   });
-}
-
-function setNutritionSection(section) {
-  const isTrends = section === 'trends';
-  const isMore = section === 'more';
-  const isTargets = section === 'targets';
-  const isHistory = section === 'history';
-  const isAdd = section === 'add';
-
-  ui.nutritionTrendsHome?.classList.toggle('hidden', !isTrends);
-  ui.nutritionAddSection?.classList.toggle('hidden', !isAdd);
-  ui.nutritionMoreSection?.classList.toggle('hidden', !(isMore || isTargets || isHistory));
-  ui.nutritionFlowBack?.classList.toggle('hidden', isTrends);
-  ui.nutritionMoreChooser?.closest('.panel')?.classList.toggle('hidden', !(isMore));
-
-  ui.nutritionTargetsSection?.classList.toggle('hidden', !isTargets);
-  ui.nutritionHistorySection?.classList.toggle('hidden', !isHistory);
-}
-
-function setNutritionAddMode(mode) {
-  ui.nutritionImportSection?.classList.toggle('hidden', mode !== 'import');
-  ui.nutritionManualSection?.classList.toggle('hidden', mode !== 'manual');
 }
 
 function resetEntryFormDateTime() {

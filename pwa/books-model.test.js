@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import {
   bookDuplicateKey,
+  buildRecommendationPrompt,
   filterBooks,
   findBookDuplicate,
   normalizeBook,
@@ -85,4 +86,30 @@ test('uses updatedAt before createdAt for recency', () => {
     { title: 'Newer added', createdAt: '2026-02-01T00:00:00Z', updatedAt: '2026-02-01T00:00:00Z' },
   ];
   assert.equal(sortBooks(books, 'recent')[0].title, 'Older added, newer edited');
+});
+
+test('builds a recommendation prompt from read and to-read books', () => {
+  const prompt = buildRecommendationPrompt([
+    { title: 'Dune', author: 'Frank Herbert', status: 'read', genres: ['Science Fiction'], rating: 5, comment: 'Loved it', link: '' },
+    { title: "Old Man's War", author: 'John Scalzi', status: 'to read', genres: ['Science Fiction'], rating: null, comment: '', link: '' },
+  ]);
+  const [librarySection, dialogSection] = prompt.split('Start a dialog');
+  assert.match(librarySection, /"title": "Dune"/);
+  assert.match(librarySection, /"rating": 5/);
+  assert.match(librarySection, /"comment": "Loved it"/);
+  assert.match(librarySection, /"title": "Old Man's War"/);
+  assert.doesNotMatch(librarySection.split('My to-read list')[0], /Old Man's War/);
+  assert.match(dialogSection, /ONE new book/);
+  assert.match(dialogSection, /already on my lists/);
+});
+
+test('omits empty optional fields from the recommendation prompt', () => {
+  const prompt = buildRecommendationPrompt([
+    { title: 'Dune', author: 'Frank Herbert', status: 'read', genres: [], rating: null, comment: '', link: '' },
+  ]);
+  const [librarySection] = prompt.split('Start a dialog');
+  assert.ok(!librarySection.includes('"rating"'));
+  assert.ok(!librarySection.includes('"comment"'));
+  assert.ok(!librarySection.includes('"genres"'));
+  assert.match(librarySection, /"title": "Dune"/);
 });

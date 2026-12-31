@@ -265,3 +265,28 @@ export function filterNutritionDaysForPeriod(days, period, maxDate = new Date())
     })
     .sort((a, b) => a.date.localeCompare(b.date));
 }
+
+export function buildNutritionPrompt(standardMeals = []) {
+  const exampleValues = { calories: 2140, protein: 142, carbs: 230, fat: 72, saturated_fat: 19, fiber: 28, vegetables: 400 };
+  const exampleDay = {
+    date: 'YYYY-MM-DD',
+    ...Object.fromEntries(NUTRIENTS.map((nutrient) => [nutrient.key, exampleValues[nutrient.id] ?? null])),
+  };
+  const mealsSection = standardMeals.length
+    ? `\nMy standard meals (typical portions — reference these when I mention them):\n${JSON.stringify(standardMeals, null, 2)}\n`
+    : '';
+  return `You are my nutrition logging assistant. I track daily nutrition in an app that imports JSON.
+
+Maintain ONE JSON array of daily records for me. Every time I tell you what I ate, add or update that day's record and reply with the COMPLETE updated array as pure JSON — no markdown fences, no commentary — so I can paste it into my app's nutrition import.
+
+One record per day, using exactly these keys:
+${JSON.stringify(exampleDay)}
+
+Rules:
+- calories is in kcal; every other value is in grams. Values are non-negative numbers or null (null means unknown). Each day needs at least one numeric value.
+- One record per date. If I correct a day, update its record instead of adding a duplicate.
+- Keep all earlier days in the array, ordered by date; append new days at the end.
+- Estimate values from my meal descriptions and ask for portion sizes when something is unclear.
+${mealsSection}
+Start by asking me what I ate today. Reply in the same language I write to you.`;
+}
