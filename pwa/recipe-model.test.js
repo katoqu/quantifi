@@ -75,3 +75,37 @@ test('parses a recipe archive', () => {
   assert.equal(results[0].recipe.name, 'One');
   assert.equal(results[1].recipe.name, 'Two');
 });
+
+test('parses fraction quantities in text and object ingredients', () => {
+  const result = normalizeRecipeImport({
+    name: 'Test',
+    yield: { amount: 4 },
+    sections: [{ ingredients: [
+      '1 ⅓ TL Salz',
+      '⅓ TL Pfeffer',
+      '1/3 TL Zucker',
+      '1 1/2 EL Öl',
+      { item: 'Muskat', quantity: '1/3', unit: 'TL' },
+    ] }],
+  });
+  const ingredients = result.recipe.sections[0].ingredients;
+  assert.equal(ingredients[0].item, 'Salz');
+  assert.equal(ingredients[0].unit, 'TL');
+  assert.ok(Math.abs(ingredients[0].quantity - 4 / 3) < 1e-9);
+  assert.deepEqual(ingredients[1], { item: 'Pfeffer', quantity: 1 / 3, unit: 'TL' });
+  assert.deepEqual(ingredients[2], { item: 'Zucker', quantity: 1 / 3, unit: 'TL' });
+  assert.deepEqual(ingredients[3], { item: 'Öl', quantity: 1.5, unit: 'EL' });
+  assert.deepEqual(ingredients[4], { item: 'Muskat', quantity: 1 / 3, unit: 'TL' });
+});
+
+test('round-trips fraction quantities through the ingredients editor', () => {
+  const recipe = normalizeRecipeImport({
+    name: 'Test',
+    yield: { amount: 4 },
+    sections: [{ ingredients: ['1 ⅓ TL Salz', '2 EL Öl'] }],
+  }).recipe;
+  const lines = serializeRecipeIngredientLines(recipe.sections[0]);
+  assert.equal(lines, '1⅓ TL Salz\n2 EL Öl');
+  const edited = applyRecipePartEdit(recipe, 'ingredients', { sections: [lines] });
+  assert.deepEqual(edited.sections[0].ingredients, recipe.sections[0].ingredients);
+});

@@ -42,10 +42,14 @@ function roundPractical(value, unit) {
     if (value >= 10) return Math.round(value);
     return Math.round(value * 10) / 10;
   }
-  if (['Stück', 'Stueck', 'Scheibe', 'Bund', 'Päckchen', 'Paeckchen'].includes(unit)) {
-    return Math.round(value * 4) / 4;
-  }
-  return Math.round(value * 4) / 4;
+  // Household units snap to common fractions so thirds stay thirds (1/3, not 1/4).
+  const whole = Math.floor(value);
+  const remainder = value - whole;
+  const grid = [0, 1 / 8, 1 / 4, 1 / 3, 1 / 2, 2 / 3, 3 / 4, 1];
+  const snapped = grid.reduce((best, candidate) => (
+    Math.abs(candidate - remainder) < Math.abs(best - remainder) ? candidate : best
+  ), grid[0]);
+  return whole + snapped;
 }
 
 export function formatPracticalQuantity(value, unit) {

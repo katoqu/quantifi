@@ -57,63 +57,38 @@ function downloadJson(filename, value) {
   URL.revokeObjectURL(url);
 }
 
-const RECIPE_CHATBOT_PROMPT = `Convert the recipe I provide into Quantifi recipe JSON.
+const RECIPE_CHATBOT_PROMPT = `Turn the recipe I send you into JSON for a recipe tracking app. Return only JSON, no markdown fences or commentary. Keep recipe content in German; keep JSON keys and enum values in English.
 
-Recipe content and descriptive values should remain in German. JSON keys and enum/control values must remain in English.
-Preserve exact ingredient quantities and preparation details. Use metric units or recognized European household units:
-g, kg, ml, l, TL, EL, Stück, Prise, Päckchen, Tasse, Bund, Scheibe.
-
-Return only valid JSON in this exact structure; do not wrap it in Markdown fences:
 {
   "schemaVersion": 1,
-  "name": "German recipe name",
-  "description": "German description",
+  "name": "Recipe name",
+  "description": "Optional short description",
   "source": "Optional source",
   "status": "unknown",
-  "tags": ["German tag"],
+  "tags": ["Optional tag"],
   "yield": { "amount": 4, "unit": "servings" },
   "sections": [
     {
-      "name": "German section name",
+      "name": "Optional section name",
       "ingredients": [
-        { "item": "German ingredient name", "quantity": 250, "unit": "g" },
-        { "item": "German ingredient name", "text": "German free-text quantity or instruction" }
+        { "item": "Ingredient", "quantity": 250, "unit": "g" },
+        { "item": "Ingredient", "text": "Free-text amount, e.g. 'etwas Salz'" }
       ]
     }
   ],
-  "steps": [
-    { "text": "German step text", "tricks": "Optional German tip" }
-  ],
-  "tricks": ["Optional German tip"],
-  "timings": { "prepMinutes": 15, "cookMinutes": 30 },
-  "nutrition": {
-    "basis": "whole recipe",
-    "source": "LLM estimate",
-    "confidence": "rough",
-    "calories": 0,
-    "protein_g": 0,
-    "carbs_g": 0,
-    "fat_g": 0,
-    "fiber_g": 0,
-    "saturated_fat_g": 0,
-    "vegetables_g": 0,
-    "assumptions": ["Optional assumptions"]
-  }
+  "steps": [{ "text": "Step description", "tricks": "Optional tip" }],
+  "tricks": ["Optional tip"],
+  "timings": { "prepMinutes": 15, "cookMinutes": 30 }
 }
 
 Rules:
-- name and yield are required.
-- status must be unknown, tried, or untried.
-- Use canonical structured ingredients when quantities and units are clear.
-- Text-only quantities may use {"item":"...", "text":"..."}.
-- Put ingredients in useful sections; use one section if the recipe has no groups.
-- steps should be ordered objects with text; tricks are optional.
-- timings and nutrition are optional. Do not invent nutrition unless I ask for estimates.
-- If a unit is unclear or cannot be represented safely, preserve it clearly and do not silently convert it.
-- Return JSON only.
+- name and yield.amount are required. status is "unknown", "tried", or "untried".
+- Units: g, kg, ml, l, TL, EL, Stück, Prise, Päckchen, Tasse, Bund, Scheibe. Fractional amounts may be decimals (0.33) or strings like "1/3".
+- If an amount or unit is unclear, use "text" instead of quantity/unit. Never guess or silently convert.
+- Use one section unless the recipe has clear groups. Steps are ordered objects with "text".
+- Omit optional fields when unknown. Only include nutrition when I explicitly ask for estimates (keys: calories, protein_g, carbs_g, fat_g, fiber_g, saturated_fat_g, vegetables_g).
 
-Recipe to convert:
-[Paste the complete recipe here]`;
+Confirm you understand the format, then ask me to send the recipe. When I do, reply with only the JSON object.`;
 
 export function mountRecipesView(root, { listRecipes, saveRecipe, deleteRecipe }) {
   let recipes = [];
@@ -214,7 +189,8 @@ export function mountRecipesView(root, { listRecipes, saveRecipe, deleteRecipe }
           ? `${formatExactQuantity(ingredient.scaledQuantity)}${ingredient.unit ? ` ${escapeHtml(ingredient.unit)}` : ''}`
           : '';
         const differs = practical !== exact;
-        const warning = quantityNeedsNonlinearWarning(ingredient.item, ingredient.unit);
+        const warning = Number(targetYield) !== Number(recipe.yield?.amount)
+          && quantityNeedsNonlinearWarning(ingredient.item, ingredient.unit);
         return `
           <label class="recipe-check-row">
             <span>
@@ -459,7 +435,7 @@ export function mountRecipesView(root, { listRecipes, saveRecipe, deleteRecipe }
         <dialog class="workout-prompt-dialog" data-recipe-prompt-dialog aria-labelledby="recipePromptHeading">
           <div class="workout-prompt-dialog-content">
             <h2 id="recipePromptHeading" class="workflow-card-heading">Prompt for your LLM</h2>
-            <p class="muted-text">Copy this prompt, then add or paste the source recipe where indicated. The JSON result can be pasted into this import screen.</p>
+            <p class="muted-text">Copy this prompt into your LLM and follow its instructions. Paste the JSON result into this import screen.</p>
             <textarea data-recipe-prompt readonly rows="22" aria-label="Recipe JSON prompt">${escapeHtml(RECIPE_CHATBOT_PROMPT)}</textarea>
             <div class="workout-exercise-actions">
               ${renderButton({ label: 'Copy prompt', variant: 'primary', attributes: { 'data-recipe-prompt-copy': true } })}
@@ -722,7 +698,8 @@ export function mountRecipesView(root, { listRecipes, saveRecipe, deleteRecipe }
           ? `${formatExactQuantity(ingredient.scaledQuantity)}${ingredient.unit ? ` ${escapeHtml(ingredient.unit)}` : ''}`
           : '';
         const differs = practical !== exact;
-        const warning = quantityNeedsNonlinearWarning(ingredient.item, ingredient.unit);
+        const warning = Number(targetYield) !== Number(recipe.yield?.amount)
+          && quantityNeedsNonlinearWarning(ingredient.item, ingredient.unit);
         return `
           <label class="recipe-check-row">
             <input type="checkbox" data-progress-key="${key}" ${progress[key] ? 'checked' : ''} />

@@ -26,6 +26,12 @@ test('formats practical metric and household quantities', () => {
   assert.equal(formatPracticalQuantity(1.5, 'Stück'), '1½');
 });
 
+test('keeps third fractions instead of rounding them to quarters', () => {
+  assert.equal(formatPracticalQuantity(1 / 3, 'TL'), '⅓');
+  assert.equal(formatPracticalQuantity(2 / 3, 'TL'), '⅔');
+  assert.equal(formatPracticalQuantity(4 / 3, 'Stück'), '1⅓');
+});
+
 test('identifies ingredients that may not scale linearly', () => {
   assert.equal(quantityNeedsNonlinearWarning('Olivenöl', 'EL'), true);
   assert.equal(quantityNeedsNonlinearWarning('Mehl', 'g'), false);

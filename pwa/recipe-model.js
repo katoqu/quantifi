@@ -32,10 +32,34 @@ export function normalizeRecipeUnit(unit) {
   return aliased || original;
 }
 
+const FRACTION_CHARS = { '⅛': 1 / 8, '¼': 1 / 4, '⅓': 1 / 3, '½': 1 / 2, '⅔': 2 / 3, '¾': 3 / 4 };
+
+function parseQuantityText(text) {
+  const prepared = String(text ?? '')
+    .replace(/[⅛¼⅓½⅔¾]/g, (char) => ` ${FRACTION_CHARS[char]} `)
+    .replace(/(\d+)\s*\/\s*(\d+)/g, (match, numerator, denominator) => ` ${Number(numerator) / Number(denominator)} `)
+    .replace(/,/g, '.');
+  const tokens = prepared.split(/\s+/).filter(Boolean);
+  if (!tokens.length) return NaN;
+  const values = tokens.map(Number);
+  return values.every(Number.isFinite) ? values.reduce((sum, value) => sum + value, 0) : NaN;
+}
+
+const EDIT_FRACTIONS = [[1 / 8, '⅛'], [1 / 4, '¼'], [1 / 3, '⅓'], [1 / 2, '½'], [2 / 3, '⅔'], [3 / 4, '¾']];
+
+function formatQuantityForEdit(value) {
+  const number = Number(value);
+  const whole = Math.floor(number);
+  const remainder = number - whole;
+  const fraction = EDIT_FRACTIONS.find(([fractionValue]) => Math.abs(fractionValue - remainder) < 1e-6);
+  if (fraction) return `${whole || ''}${fraction[1]}`;
+  return String(Number(number.toFixed(3)));
+}
+
 export function serializeRecipeIngredientLines(section) {
   return (section?.ingredients || []).map((ingredient) => {
     if (Number.isFinite(Number(ingredient.quantity))) {
-      return `${ingredient.quantity}${ingredient.unit ? ` ${ingredient.unit}` : ''} ${ingredient.item || ''}`.trim();
+      return `${formatQuantityForEdit(ingredient.quantity)}${ingredient.unit ? ` ${ingredient.unit}` : ''} ${ingredient.item || ''}`.trim();
     }
     return ingredient.text || ingredient.item || '';
   }).join('\n');
@@ -51,16 +75,19 @@ export function isKnownRecipeUnit(unit) {
 
 function normalizeTextIngredient(text) {
   const value = String(text || '').trim();
-  const match = value.match(/^([0-9]+(?:[.,][0-9]+)?(?:\s*[½¼¾⅓⅔])?)\s*([A-Za-zÄÖÜäöüß]+(?:\.[A-Za-zÄÖÜäöüß]+)?)?\s+(.+)$/);
+  const match = value.match(/^([0-9⅛¼⅓½⅔¾.,/\s]+)\s*([A-Za-zÄÖÜäöüß]+(?:\.[A-Za-zÄÖÜäöüß]+)?)?\s+(.+)$/);
   if (!match) return { item: value, text: value };
   const [, quantityText, possibleUnit, item] = match;
   const unit = normalizeRecipeUnit(possibleUnit || '');
   if (possibleUnit && (isKnownRecipeUnit(unit) || UNIT_ALIASES.has(possibleUnit.toLowerCase()))) {
-    return {
-      item: item.trim(),
-      quantity: Number(quantityText.replace(',', '.')),
-      unit,
-    };
+    const quantity = parseQuantityText(quantityText);
+    if (Number.isFinite(quantity)) {
+      return {
+        item: item.trim(),
+        quantity,
+        unit,
+      };
+    }
   }
   return { item: value, text: value };
 }
@@ -76,7 +103,7 @@ function normalizeIngredient(ingredient) {
   const unit = normalizeRecipeUnit(ingredient.unit);
   const quantity = ingredient.quantity === '' || ingredient.quantity == null
     ? null
-    : Number(String(ingredient.quantity).replace(',', '.'));
+    : parseQuantityText(ingredient.quantity);
   return {
     item: String(ingredient.item || ingredient.name || '').trim(),
     ...(Number.isFinite(quantity) ? { quantity } : {}),
