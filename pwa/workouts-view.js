@@ -618,7 +618,6 @@ export function mountWorkoutsView(root, {
   }
 
   function openHoldTimerOverlay(exerciseIndex) {
-    if (!loadHoldTimerSettings().fullscreen) return;
     if (holdTimerExerciseIndex !== exerciseIndex) {
       resetHoldTimer();
       holdTimerExerciseIndex = exerciseIndex;
@@ -634,6 +633,11 @@ export function mountWorkoutsView(root, {
   }
 
   function closeHoldTimerOverlay() {
+    pauseHoldTimer();
+    holdTimerElapsedMs = 0;
+    holdTimerTargetMs = 0;
+    holdTimerSignaled = false;
+    updateHoldTimer();
     holdTimerOverlayOpen = false;
     holdTimerOverlay?.classList.add('hidden');
   }
@@ -669,7 +673,6 @@ export function mountWorkoutsView(root, {
     const addButton = card?.querySelector('.workout-add-set');
     if (!addButton) return;
 
-    // Freeze the elapsed time so the recorded set matches the display.
     pauseHoldTimer();
 
     const elapsedMs = getHoldTimerElapsedMs();
@@ -686,7 +689,6 @@ export function mountWorkoutsView(root, {
     addButton.click();
     if ((sessionSets[exerciseIndex]?.length || 0) <= setsBefore) return;
 
-    // Reset for the next set, keeping the chosen target in the Hold field.
     resetHoldTimer();
     if (durationInput) durationInput.value = String(nextTargetMs / 1000);
     updateHoldTimer();
@@ -705,23 +707,9 @@ export function mountWorkoutsView(root, {
       if (settings.vibration) vibrateHoldCompletion();
     }
 
-    const timer = root.querySelector(`[data-hold-timer="${holdTimerExerciseIndex}"]`);
-    const readout = timer?.querySelector('.workout-hold-timer-readout');
-    if (readout) {
-      readout.textContent = display.text;
-      readout.classList.toggle('is-overtime', display.phase === 'overtime');
-    }
-    const toggle = timer?.querySelector('[data-hold-timer-toggle]');
-    if (toggle) {
-      toggle.textContent = holdTimerStartedAt === null ? 'Start' : 'Pause';
-      toggle.setAttribute('aria-label', holdTimerStartedAt === null ? 'Start hold timer' : 'Pause hold timer');
-    }
-    const reset = timer?.querySelector('[data-hold-timer-reset]');
-    if (reset) reset.disabled = elapsedMs === 0;
     const durationInput = root.querySelector(
       `[data-session-exercise="${holdTimerExerciseIndex}"] .workout-reps`
     );
-    if (durationInput && elapsedMs > 0) durationInput.value = (elapsedMs / 1000).toFixed(1);
     updateHoldTimerOverlay(display, elapsedMs);
   }
 
@@ -758,12 +746,6 @@ export function mountWorkoutsView(root, {
 
   function resetHoldTimer() {
     pauseHoldTimer();
-    if (holdTimerExerciseIndex !== null) {
-      const durationInput = root.querySelector(
-        `[data-session-exercise="${holdTimerExerciseIndex}"] .workout-reps`
-      );
-      if (durationInput) durationInput.value = '';
-    }
     holdTimerElapsedMs = 0;
     holdTimerTargetMs = 0;
     holdTimerSignaled = false;
@@ -882,19 +864,8 @@ export function mountWorkoutsView(root, {
       const loadLabel = `<label${loadRole === 'none' ? ' class="hidden"' : ''}>${loadLabelText}<input type="number" class="workout-load" min="0" step="0.5" value="${loadRole === 'none' ? '' : escapeHtml(previousLoad)}"${loadRequired ? ' required' : ''}${loadRole === 'none' ? ' disabled' : ''} /></label>`;
       const measureLabel = `<label>${duration ? 'Hold (seconds)' : 'Reps'}<input type="number" class="workout-reps" min="${duration ? '0.01' : '1'}" step="${duration ? 'any' : '1'}" value="${targetValue}" required /></label>`;
       const tempoLabel = '<label>Tempo (eccentric-pause-concentric-pause)<input type="text" class="workout-tempo" inputmode="text" placeholder="3-1-1-0" /></label>';
-      const holdTimerElapsed = holdTimerExerciseIndex === index ? getHoldTimerElapsedMs() : 0;
-      const holdTimerTarget = holdTimerExerciseIndex === index && holdTimerTargetMs > 0
-        ? holdTimerTargetMs
-        : parseHoldTargetMs(targetValue, 30);
-      const holdTimerDisplay = getHoldTimerDisplay(holdTimerElapsed, holdTimerTarget);
-      const holdTimerRunning = holdTimerExerciseIndex === index && holdTimerStartedAt !== null;
       const holdTimer = duration ? `
-        <div class="workout-hold-timer" data-hold-timer="${index}">
-          <output class="workout-hold-timer-readout${holdTimerDisplay.phase === 'overtime' ? ' is-overtime' : ''}" aria-live="off">${escapeHtml(holdTimerDisplay.text)}</output>
-          <button type="button" class="secondary" data-hold-timer-toggle aria-label="${holdTimerRunning ? 'Pause' : 'Start'} hold timer">${holdTimerRunning ? 'Pause' : 'Start'}</button>
-          <button type="button" class="secondary" data-hold-timer-reset ${holdTimerElapsed === 0 ? 'disabled' : ''}>Reset</button>
-          ${loadHoldTimerSettings().fullscreen ? `<button type="button" class="secondary compact-icon-button" data-hold-timer-expand aria-label="Open fullscreen hold timer" title="Fullscreen timer">${icon('maximize', 16)}</button>` : ''}
-        </div>
+        <button type="button" class="primary workout-hold-record" data-hold-timer-expand aria-label="Record hold timer">Record</button>
       ` : '';
       return `
         <article class="panel workout-exercise-card workout-exercise-card--active" data-session-exercise="${index}">
@@ -1604,14 +1575,6 @@ export function mountWorkoutsView(root, {
     const sessionExerciseCard = event.target.closest('[data-session-exercise]');
     if (sessionExerciseCard) {
       const exerciseIndex = Number(sessionExerciseCard.dataset.sessionExercise);
-      if (event.target.closest('[data-hold-timer-toggle]')) {
-        toggleHoldTimer(exerciseIndex);
-        return;
-      }
-      if (event.target.closest('[data-hold-timer-reset]')) {
-        resetHoldTimer();
-        return;
-      }
       if (event.target.closest('[data-hold-timer-expand]')) {
         openHoldTimerOverlay(exerciseIndex);
         return;

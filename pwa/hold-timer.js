@@ -2,11 +2,6 @@ export const HOLD_TIMER_SETTINGS_KEY = 'quantifi-hold-timer-settings';
 
 export const HOLD_TIMER_SETTING_FIELDS = [
   {
-    id: 'fullscreen',
-    label: 'Fullscreen hold timer',
-    description: 'Open a big fullscreen countdown during hold exercises, readable from a distance.',
-  },
-  {
     id: 'sound',
     label: 'Completion sound',
     description: 'Play a beep when the countdown reaches zero.',

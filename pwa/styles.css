@@ -824,26 +824,9 @@ button:hover { filter: brightness(0.98); }
   font-size: 0.75rem;
 }
 
-.workout-hold-timer {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-}
-
-.workout-hold-timer-readout {
-  min-width: 5.5ch;
-  font-variant-numeric: tabular-nums;
-  font-weight: 700;
-}
-
-.workout-hold-timer-readout.is-overtime {
-  color: #c2410c;
-}
-
-.workout-hold-timer button {
-  min-height: 36px;
-  padding: 6px 10px;
-  font-size: 0.85rem;
+.workout-hold-record {
+  width: 100%;
+  min-height: 44px;
 }
 
 .hold-timer-overlay {
@@ -859,7 +842,9 @@ button:hover { filter: brightness(0.98); }
 
 .hold-timer-overlay-content {
   width: 100%;
-  padding: 24px;
+  box-sizing: border-box;
+  max-width: 100%;
+  padding: 24px 16px;
   text-align: center;
 }
 
@@ -871,7 +856,10 @@ button:hover { filter: brightness(0.98); }
 
 .hold-timer-overlay-readout {
   display: block;
-  font-size: clamp(4.5rem, 26vw, 11rem);
+  max-width: 100%;
+  padding: 0 8px;
+  box-sizing: border-box;
+  font-size: clamp(3.25rem, 16vw, 8rem);
   font-weight: 700;
   font-variant-numeric: tabular-nums;
   line-height: 1.1;

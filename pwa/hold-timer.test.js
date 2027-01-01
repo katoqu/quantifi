@@ -105,14 +105,14 @@ test('loads defaults when storage is empty or corrupt', () => {
 
 test('saved settings round-trip through storage', () => {
   const storage = createStorage();
-  saveHoldTimerSettings({ fullscreen: false, wakeLock: false }, storage);
+  saveHoldTimerSettings({ sound: false, wakeLock: false }, storage);
   assert.deepEqual(
     loadHoldTimerSettings(storage),
-    { ...DEFAULT_HOLD_TIMER_SETTINGS, fullscreen: false, wakeLock: false }
+    { ...DEFAULT_HOLD_TIMER_SETTINGS, sound: false, wakeLock: false }
   );
   const raw = JSON.parse(storage.getItem(HOLD_TIMER_SETTINGS_KEY));
-  assert.equal(raw.sound, true);
-  assert.equal(raw.fullscreen, false);
+  assert.equal(raw.sound, false);
+  assert.equal(raw.vibration, true);
 });
 
 test('tolerates storage that throws or is missing', () => {
@@ -155,10 +155,10 @@ test('mountHoldTimerSettings reflects stored settings in the checkboxes', () => 
   const mount = mountHoldTimerSettings({ root, storage });
   const soundInput = root.innerHTML.match(/<input[^>]*data-hold-timer-setting="sound"[^>]*>/)[0];
   assert.ok(!soundInput.includes('checked'));
-  const fullscreenInput = root.innerHTML.match(/<input[^>]*data-hold-timer-setting="fullscreen"[^>]*>/)[0];
-  assert.ok(fullscreenInput.includes('checked'));
+  const vibrationInput = root.innerHTML.match(/<input[^>]*data-hold-timer-setting="vibration"[^>]*>/)[0];
+  assert.ok(vibrationInput.includes('checked'));
   assert.equal(mount.getSettings().sound, false);
-  assert.equal(mount.getSettings().fullscreen, true);
+  assert.equal(mount.getSettings().vibration, true);
 });
 
 test('mountHoldTimerSettings persists checkbox changes and ignores unrelated events', () => {

@@ -1,0 +1,602 @@
+[
+  {
+    "date": "2026-10-29",
+    "calories": 2002,
+    "protein": 83.7,
+    "carbs": 212.7,
+    "fat": 78.3,
+    "saturated_fat": 22,
+    "fiber": 18.7,
+    "vegetables": 406
+  },
+  {
+    "date": "2026-10-30",
+    "calories": 1921,
+    "protein": 83.8,
+    "carbs": 196.2,
+    "fat": 72.3,
+    "saturated_fat": 20.9,
+    "fiber": 18.6,
+    "vegetables": 379
+  },
+  {
+    "date": "2026-10-31",
+    "calories": 2103,
+    "protein": 83.7,
+    "carbs": 233.2,
+    "fat": 75.2,
+    "saturated_fat": 27.3,
+    "fiber": 16.3,
+    "vegetables": 283
+  },
+  {
+    "date": "2026-11-01",
+    "calories": 2058,
+    "protein": 83.2,
+    "carbs": 195.8,
+    "fat": 73.3,
+    "saturated_fat": 19.6,
+    "fiber": 22.5,
+    "vegetables": 388
+  },
+  {
+    "date": "2026-11-02",
+    "calories": 2098,
+    "protein": 80.6,
+    "carbs": 215.9,
+    "fat": 66.3,
+    "saturated_fat": 20.4,
+    "fiber": 20.5,
+    "vegetables": 318
+  },
+  {
+    "date": "2026-11-03",
+    "calories": 2018,
+    "protein": 87.1,
+    "carbs": 182.2,
+    "fat": 70.6,
+    "saturated_fat": 22.2,
+    "fiber": 20.8,
+    "vegetables": null
+  },
+  {
+    "date": "2026-11-04",
+    "calories": 1974,
+    "protein": 91.2,
+    "carbs": 195.5,
+    "fat": 74.6,
+    "saturated_fat": 20.7,
+    "fiber": 20.9,
+    "vegetables": 282
+  },
+  {
+    "date": "2026-11-05",
+    "calories": 2133,
+    "protein": 89.6,
+    "carbs": 186.2,
+    "fat": 61.1,
+    "saturated_fat": 18.3,
+    "fiber": 17.7,
+    "vegetables": 321
+  },
+  {
+    "date": "2026-11-06",
+    "calories": 2046,
+    "protein": 95.9,
+    "carbs": 199.7,
+    "fat": 71.7,
+    "saturated_fat": 15.2,
+    "fiber": 22,
+    "vegetables": 401
+  },
+  {
+    "date": "2026-11-07",
+    "calories": 2239,
+    "protein": 90.5,
+    "carbs": 224.9,
+    "fat": 76.3,
+    "saturated_fat": 26.7,
+    "fiber": 20.2,
+    "vegetables": 356
+  },
+  {
+    "date": "2026-11-08",
+    "calories": 2063,
+    "protein": 89.3,
+    "carbs": 178.2,
+    "fat": 68.1,
+    "saturated_fat": 18.9,
+    "fiber": 21.4,
+    "vegetables": 326
+  },
+  {
+    "date": "2026-11-09",
+    "calories": 2069,
+    "protein": 102.9,
+    "carbs": 199.8,
+    "fat": 69.5,
+    "saturated_fat": 21.9,
+    "fiber": 24.5,
+    "vegetables": 317
+  },
+  {
+    "date": "2026-11-10",
+    "calories": 1898,
+    "protein": 99,
+    "carbs": 217.7,
+    "fat": 64,
+    "saturated_fat": 19,
+    "fiber": null,
+    "vegetables": 383
+  },
+  {
+    "date": "2026-11-11",
+    "calories": 2149,
+    "protein": 103.8,
+    "carbs": 220.2,
+    "fat": 58.1,
+    "saturated_fat": 15.7,
+    "fiber": 25.8,
+    "vegetables": 364
+  },
+  {
+    "date": "2026-11-12",
+    "calories": 2133,
+    "protein": 100.3,
+    "carbs": 231.1,
+    "fat": 64.6,
+    "saturated_fat": 23.9,
+    "fiber": 21,
+    "vegetables": 362
+  },
+  {
+    "date": "2026-11-13",
+    "calories": 1975,
+    "protein": 93.2,
+    "carbs": 231.4,
+    "fat": 68.7,
+    "saturated_fat": 17.5,
+    "fiber": 22.6,
+    "vegetables": 381
+  },
+  {
+    "date": "2026-11-14",
+    "calories": 2108,
+    "protein": 92,
+    "carbs": 181.5,
+    "fat": 76.3,
+    "saturated_fat": 24.2,
+    "fiber": 20.1,
+    "vegetables": 346
+  },
+  {
+    "date": "2026-11-15",
+    "calories": 2572,
+    "protein": 93.1,
+    "carbs": 218.5,
+    "fat": 67.9,
+    "saturated_fat": 25.7,
+    "fiber": 22.2,
+    "vegetables": 363
+  },
+  {
+    "date": "2026-11-16",
+    "calories": 1945,
+    "protein": 106.9,
+    "carbs": 183.5,
+    "fat": 59.2,
+    "saturated_fat": 15.4,
+    "fiber": 26.8,
+    "vegetables": 274
+  },
+  {
+    "date": "2026-11-17",
+    "calories": 1957,
+    "protein": 98.6,
+    "carbs": 189.8,
+    "fat": 70.7,
+    "saturated_fat": 21.3,
+    "fiber": 22.2,
+    "vegetables": 250
+  },
+  {
+    "date": "2026-11-18",
+    "calories": 2050,
+    "protein": 109,
+    "carbs": 202.5,
+    "fat": 69.9,
+    "saturated_fat": 21,
+    "fiber": 21.5,
+    "vegetables": 231
+  },
+  {
+    "date": "2026-11-19",
+    "calories": 2143,
+    "protein": 104.3,
+    "carbs": 235,
+    "fat": 58.7,
+    "saturated_fat": 16.4,
+    "fiber": 21.6,
+    "vegetables": 264
+  },
+  {
+    "date": "2026-11-20",
+    "calories": 1965,
+    "protein": 95.5,
+    "carbs": 193.8,
+    "fat": 79,
+    "saturated_fat": 24.9,
+    "fiber": 21.3,
+    "vegetables": 407
+  },
+  {
+    "date": "2026-11-21",
+    "calories": 2095,
+    "protein": 111.5,
+    "carbs": 184.6,
+    "fat": 75.4,
+    "saturated_fat": 22.5,
+    "fiber": 23.3,
+    "vegetables": null
+  },
+  {
+    "date": "2026-11-22",
+    "calories": 2169,
+    "protein": 90,
+    "carbs": 196.5,
+    "fat": 67,
+    "saturated_fat": 19,
+    "fiber": 21.4,
+    "vegetables": 310
+  },
+  {
+    "date": "2026-11-23",
+    "calories": 2109,
+    "protein": 89.8,
+    "carbs": 191.7,
+    "fat": 66.1,
+    "saturated_fat": 19.1,
+    "fiber": 24.5,
+    "vegetables": 381
+  },
+  {
+    "date": "2026-11-24",
+    "calories": 1924,
+    "protein": 108.5,
+    "carbs": 171.5,
+    "fat": 63.2,
+    "saturated_fat": 24.9,
+    "fiber": 22.5,
+    "vegetables": 376
+  },
+  {
+    "date": "2026-11-25",
+    "calories": 1906,
+    "protein": 92.8,
+    "carbs": 194.6,
+    "fat": 60.5,
+    "saturated_fat": 20.1,
+    "fiber": 25.7,
+    "vegetables": 269
+  },
+  {
+    "date": "2026-11-26",
+    "calories": 2131,
+    "protein": 104.5,
+    "carbs": 214.7,
+    "fat": 71.3,
+    "saturated_fat": 21.1,
+    "fiber": 23,
+    "vegetables": 246
+  },
+  {
+    "date": "2026-11-27",
+    "calories": 2142,
+    "protein": 109.1,
+    "carbs": 209.4,
+    "fat": null,
+    "saturated_fat": null,
+    "fiber": null,
+    "vegetables": null
+  },
+  {
+    "date": "2026-11-28",
+    "calories": 2094,
+    "protein": 92.9,
+    "carbs": 208,
+    "fat": 67.7,
+    "saturated_fat": 20.8,
+    "fiber": 24.1,
+    "vegetables": 289
+  },
+  {
+    "date": "2026-11-29",
+    "calories": 2216,
+    "protein": 94.7,
+    "carbs": 194.5,
+    "fat": 78.6,
+    "saturated_fat": 20.9,
+    "fiber": 25.6,
+    "vegetables": 404
+  },
+  {
+    "date": "2026-11-30",
+    "calories": 1965,
+    "protein": 97.3,
+    "carbs": 179.5,
+    "fat": 76.8,
+    "saturated_fat": 17.3,
+    "fiber": 22.7,
+    "vegetables": 359
+  },
+  {
+    "date": "2026-12-01",
+    "calories": 1748,
+    "protein": 104.9,
+    "carbs": 184.8,
+    "fat": 77.6,
+    "saturated_fat": 17,
+    "fiber": 28.5,
+    "vegetables": 345
+  },
+  {
+    "date": "2026-12-02",
+    "calories": 2108,
+    "protein": 110.4,
+    "carbs": 210.1,
+    "fat": 59.6,
+    "saturated_fat": 21.2,
+    "fiber": 21.9,
+    "vegetables": 255
+  },
+  {
+    "date": "2026-12-03",
+    "calories": 1910,
+    "protein": 117.6,
+    "carbs": 224,
+    "fat": 67.4,
+    "saturated_fat": 20.7,
+    "fiber": 28.7,
+    "vegetables": 273
+  },
+  {
+    "date": "2026-12-04",
+    "calories": 2045,
+    "protein": 113.3,
+    "carbs": 218.2,
+    "fat": 71.1,
+    "saturated_fat": 16.6,
+    "fiber": 25.8,
+    "vegetables": 327
+  },
+  {
+    "date": "2026-12-05",
+    "calories": 2244,
+    "protein": 108.8,
+    "carbs": 193.1,
+    "fat": 64.2,
+    "saturated_fat": 24,
+    "fiber": 24.6,
+    "vegetables": 390
+  },
+  {
+    "date": "2026-12-06",
+    "calories": 2198,
+    "protein": 116.3,
+    "carbs": 212,
+    "fat": 70.5,
+    "saturated_fat": 19.3,
+    "fiber": null,
+    "vegetables": 358
+  },
+  {
+    "date": "2026-12-07",
+    "calories": 1945,
+    "protein": 107.9,
+    "carbs": 175.1,
+    "fat": 73.6,
+    "saturated_fat": 18.2,
+    "fiber": 25.8,
+    "vegetables": 283
+  },
+  {
+    "date": "2026-12-08",
+    "calories": 1938,
+    "protein": 111,
+    "carbs": 204.5,
+    "fat": 74.6,
+    "saturated_fat": 18.1,
+    "fiber": 25.4,
+    "vegetables": 326
+  },
+  {
+    "date": "2026-12-09",
+    "calories": 1910,
+    "protein": 111.8,
+    "carbs": 193.8,
+    "fat": 77.4,
+    "saturated_fat": 19,
+    "fiber": 23.9,
+    "vegetables": 244
+  },
+  {
+    "date": "2026-12-10",
+    "calories": 2108,
+    "protein": 100,
+    "carbs": 233.9,
+    "fat": 73.2,
+    "saturated_fat": 22.6,
+    "fiber": 25.1,
+    "vegetables": 363
+  },
+  {
+    "date": "2026-12-11",
+    "calories": 1989,
+    "protein": 105.1,
+    "carbs": 186,
+    "fat": 75.6,
+    "saturated_fat": 21.5,
+    "fiber": 23.6,
+    "vegetables": 359
+  },
+  {
+    "date": "2026-12-12",
+    "calories": 2309,
+    "protein": 98.9,
+    "carbs": 215.8,
+    "fat": 59.2,
+    "saturated_fat": 27.5,
+    "fiber": 26.7,
+    "vegetables": 404
+  },
+  {
+    "date": "2026-12-13",
+    "calories": 2219,
+    "protein": 111.3,
+    "carbs": 238.8,
+    "fat": 77.3,
+    "saturated_fat": 20.8,
+    "fiber": 26.1,
+    "vegetables": 396
+  },
+  {
+    "date": "2026-12-14",
+    "calories": 2071,
+    "protein": 116.1,
+    "carbs": 190.5,
+    "fat": 59.5,
+    "saturated_fat": 21.1,
+    "fiber": 24.7,
+    "vegetables": 399
+  },
+  {
+    "date": "2026-12-15",
+    "calories": 2129,
+    "protein": 117.8,
+    "carbs": 238.6,
+    "fat": 68,
+    "saturated_fat": 18.5,
+    "fiber": 29.5,
+    "vegetables": null
+  },
+  {
+    "date": "2026-12-16",
+    "calories": 2097,
+    "protein": 111.9,
+    "carbs": 237.7,
+    "fat": 73.1,
+    "saturated_fat": 22.1,
+    "fiber": 30.5,
+    "vegetables": 410
+  },
+  {
+    "date": "2026-12-17",
+    "calories": 1969,
+    "protein": 107.2,
+    "carbs": 204.5,
+    "fat": 64.7,
+    "saturated_fat": 18,
+    "fiber": 28.2,
+    "vegetables": 323
+  },
+  {
+    "date": "2026-12-18",
+    "calories": 1954,
+    "protein": 123.1,
+    "carbs": 175,
+    "fat": 57.4,
+    "saturated_fat": 24.6,
+    "fiber": 26.7,
+    "vegetables": 235
+  },
+  {
+    "date": "2026-12-19",
+    "calories": 2099,
+    "protein": 125.1,
+    "carbs": 205.8,
+    "fat": 58.6,
+    "saturated_fat": 20.1,
+    "fiber": 29.7,
+    "vegetables": 308
+  },
+  {
+    "date": "2026-12-20",
+    "calories": 2291,
+    "protein": 109.3,
+    "carbs": 206.6,
+    "fat": 76.7,
+    "saturated_fat": 27.7,
+    "fiber": 32.2,
+    "vegetables": 345
+  },
+  {
+    "date": "2026-12-21",
+    "calories": 1917,
+    "protein": 107.5,
+    "carbs": 188.7,
+    "fat": 78.9,
+    "saturated_fat": 24.3,
+    "fiber": 31.2,
+    "vegetables": 343
+  },
+  {
+    "date": "2026-12-22",
+    "calories": 1946,
+    "protein": 125,
+    "carbs": 192.1,
+    "fat": 75.7,
+    "saturated_fat": 23.7,
+    "fiber": 25.8,
+    "vegetables": 231
+  },
+  {
+    "date": "2026-12-23",
+    "calories": 2137,
+    "protein": 109.7,
+    "carbs": 220.7,
+    "fat": 63.5,
+    "saturated_fat": 23.4,
+    "fiber": 29.3,
+    "vegetables": 274
+  },
+  {
+    "date": "2026-12-24",
+    "calories": 1972,
+    "protein": 124.2,
+    "carbs": 225.2,
+    "fat": 65,
+    "saturated_fat": 24,
+    "fiber": 29.5,
+    "vegetables": 355
+  },
+  {
+    "date": "2026-12-25",
+    "calories": 1984,
+    "protein": 119.3,
+    "carbs": 205.4,
+    "fat": 69,
+    "saturated_fat": 20.1,
+    "fiber": 33.6,
+    "vegetables": 373
+  },
+  {
+    "date": "2026-12-26",
+    "calories": 2122,
+    "protein": 108.6,
+    "carbs": 206.8,
+    "fat": 69.1,
+    "saturated_fat": 22.2,
+    "fiber": 31.6,
+    "vegetables": 345
+  },
+  {
+    "date": "2026-12-27",
+    "calories": 2184,
+    "protein": 115.2,
+    "carbs": 196.7,
+    "fat": 69.2,
+    "saturated_fat": 27.9,
+    "fiber": 31.5,
+    "vegetables": 394
+  }
+]
