@@ -17,6 +17,29 @@ export function getStartDateForPeriod(period, maxDate) {
   return start;
 }
 
+export function fillMissingDatesWithZero(points, startDate, endDate) {
+  if (!points?.length || !startDate || !endDate) return points || [];
+  const cursor = new Date(startDate);
+  cursor.setHours(0, 0, 0, 0);
+  const end = new Date(endDate);
+  end.setHours(0, 0, 0, 0);
+  const pointMap = new Map(points.map((point) => [
+    new Date(point.date).toISOString(),
+    point,
+  ]));
+  const filled = [];
+  while (cursor <= end) {
+    const key = cursor.toISOString();
+    filled.push(pointMap.get(key) || {
+      date: new Date(cursor),
+      value: 0,
+      dateStr: cursor.toLocaleDateString(undefined, { day: 'numeric', month: 'short' }),
+    });
+    cursor.setDate(cursor.getDate() + 1);
+  }
+  return filled;
+}
+
 export function resampleAndProcessData(entries, metric, period, strengthAgg) {
   const endDate = new Date();
   endDate.setHours(0, 0, 0, 0);
@@ -55,7 +78,7 @@ export function resampleAndProcessData(entries, metric, period, strengthAgg) {
     : getStartDateForPeriod(period, new Date());
   startDate.setHours(0, 0, 0, 0);
 
-  return [...bucketMap.values()]
+  const points = [...bucketMap.values()]
     .filter((bucket) => bucket.date >= startDate && bucket.date <= endDate)
     .sort((first, second) => first.date - second.date)
     .map((bucket) => ({
@@ -63,4 +86,9 @@ export function resampleAndProcessData(entries, metric, period, strengthAgg) {
       value: bucket.value,
       dateStr: bucket.date.toLocaleDateString(undefined, { day: 'numeric', month: 'short' }),
     }));
+
+  if (metric.missingValuesAsZero) {
+    return fillMissingDatesWithZero(points, startDate, endDate);
+  }
+  return points;
 }

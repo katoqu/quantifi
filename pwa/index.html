@@ -172,7 +172,6 @@
                     <div id="statsMetricSuggestions" class="search-dropdown-suggestions hidden" role="listbox" aria-label="Matching metrics"></div>
                   </div>
                 </div>
-                <span id="statsComparisonLabel" class="stats-comparison-label hidden">Compare with</span>
                 <div id="statsComparisonPicker" class="metric-picker hidden">
                   <div id="statsComparisonSelected" class="selected-metric-indicator" aria-live="polite"></div>
                   <div class="search-dropdown-control">
@@ -523,6 +522,13 @@
                   <option value="integer">Whole number</option>
                   <option value="integer_range">Score in a range</option>
                 </select>
+              </div>
+              <div class="form-field" id="missingValuesAsZeroField">
+                <label class="checkbox-label">
+                  <input type="checkbox" id="missingValuesAsZero" />
+                  Missing entries mean 0
+                </label>
+                <p class="muted-text" style="margin: 4px 0 0 24px;">For symptoms or other metrics where no entry means no value. Charts fill the gap; no entries are added.</p>
               </div>
               <div class="form-field hidden" id="strengthMeasureField">
                 <div class="form-label-row">

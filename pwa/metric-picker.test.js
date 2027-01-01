@@ -51,6 +51,33 @@ test('opens and closes the metric search picker', () => {
   assert.equal(chip['aria-expanded'], 'false');
 });
 
+test('renders a custom placeholder for comparison metric pickers', () => {
+  Object.defineProperty(globalThis, 'document', {
+    value: { createElement: (tagName) => fakeElement(tagName) },
+    configurable: true,
+  });
+  try {
+    const selectedContainer = fakeElement('div');
+    renderMetricPicker({
+      selectedContainer,
+      pickerContainer: fakeElement('div'),
+      suggestionsContainer: fakeElement('div'),
+      searchInput: { value: '', setAttribute() {} },
+      clearButton: fakeElement('button'),
+      metrics: [],
+      categories: [],
+      selectedMetric: null,
+      isOpen: false,
+      placeholderText: 'Compare with',
+    });
+    const placeholder = selectedContainer.children[0];
+    assert.equal(placeholder.className, 'selected-metric-chip selected-metric-placeholder');
+    assert.equal(placeholder.textContent, 'Compare with');
+  } finally {
+    delete globalThis.document;
+  }
+});
+
 test('renders picker actions as svg icons from the standard icon set', () => {
   Object.defineProperty(globalThis, 'document', {
     value: { createElement: (tagName) => fakeElement(tagName) },

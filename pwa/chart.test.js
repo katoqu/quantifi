@@ -5,6 +5,7 @@ import {
   generateComparisonSvgChart,
   generateNutritionSvgChart,
   generateSvgChart,
+  isSparseChartData,
   renderSparkline,
 } from './chart.js';
 
@@ -206,6 +207,29 @@ test('renders quantitative values as a line chart with average and unit', () => 
   assert.match(chart, /class="chart-tooltip"/);
 });
 
+test('identifies widely spaced observations as sparse data', () => {
+  assert.equal(isSparseChartData([
+    { date: new Date(2026, 0, 1), value: 1 },
+    { date: new Date(2026, 0, 31), value: 3 },
+  ]), true);
+  assert.equal(isSparseChartData([
+    { date: new Date(2026, 0, 1), value: 1 },
+    { date: new Date(2026, 0, 8), value: 3 },
+  ]), false);
+});
+
+test('renders sparse quantitative observations as lollipops instead of thin curves', () => {
+  const chart = generateSvgChart([
+    { date: new Date(2026, 0, 1), dateStr: 'Jan 1', value: 2 },
+    { date: new Date(2026, 0, 31), dateStr: 'Jan 31', value: 4 },
+  ], { metricKind: 'quantitative', unitName: 'kg' });
+
+  assert.doesNotMatch(chart, /<path /);
+  assert.equal((chart.match(/<line x1=/g) || []).length >= 3, true);
+  assert.equal((chart.match(/<circle class="chart-mark"/g) || []).length, 2);
+  assert.match(chart, /r="6"/);
+});
+
 test('renders comparison series with independent axes, colors, and original values in tooltips', () => {
   const chart = generateComparisonSvgChart(
     [
@@ -285,7 +309,7 @@ test('keeps regular weekly measurements connected with smooth solid curves', () 
     { date: new Date(2026, 0, 8), dateStr: 'Jan 8', value: 4 },
     { date: new Date(2026, 0, 15), dateStr: 'Jan 15', value: 3 },
   ], { metricKind: 'quantitative' });
-  const solidPath = chart.match(/<path d="([^"]+)" fill="none" stroke="var\(--primary, #3b82f6\)" stroke-width="3" \/>/)?.[1];
+  const solidPath = chart.match(/<path d="([^"]+)" fill="none" stroke="var\(--primary, #3b82f6\)" stroke-width="4" \/>/)?.[1];
 
   assert.ok(solidPath);
   assert.equal((solidPath.match(/\bC\b/g) || []).length, 2);

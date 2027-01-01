@@ -1437,24 +1437,30 @@ textarea {
 }
 
 .stats-metric-picker-row {
-  display: flex;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
   align-items: center;
-  flex-wrap: nowrap;
   gap: 8px;
   min-width: 0;
 }
 
 .stats-metric-picker-row > .metric-picker {
-  flex: 1 1 0;
   min-width: 0;
 }
 
-.stats-comparison-label {
-  flex: 0 0 auto;
-  color: var(--muted);
-  font-size: 0.85rem;
-  white-space: nowrap;
+.stats-metric-picker-row .selected-metric-indicator {
+  width: 100%;
+  min-width: 0;
 }
+
+.stats-metric-picker-row .selected-metric-chip {
+  min-height: var(--create-chip-min-height);
+  max-width: 100%;
+  padding: var(--create-chip-padding-block) var(--create-chip-padding-inline);
+  font-size: var(--create-chip-font-size);
+  gap: 3px;
+}
+
 
 .selected-metric-indicator {
   display: flex;

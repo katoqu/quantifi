@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 
-import { getStartDateForPeriod, resampleAndProcessData } from './stats.js';
+import { fillMissingDatesWithZero, getStartDateForPeriod, resampleAndProcessData } from './stats.js';
 
 test('calculates period start dates with calendar arithmetic', () => {
   const anchor = new Date(2024, 5, 15, 12);
@@ -50,6 +50,47 @@ test('leaves missing days out and preserves explicitly recorded zero values', ()
   ], { id: 'metric-a', metricKind: 'quantitative' }, 'Week', 'Max Load');
 
   assert.deepEqual(result.map(({ value }) => value), [0, 4]);
+});
+
+test('fills missing dates with zeros only when the metric opt-in is enabled', () => {
+  const today = new Date();
+  today.setHours(12, 0, 0, 0);
+  const yesterday = new Date(today);
+  yesterday.setDate(yesterday.getDate() - 1);
+  const twoDaysAgo = new Date(today);
+  twoDaysAgo.setDate(twoDaysAgo.getDate() - 2);
+
+  const entries = [
+    { metricId: 'headache', recordedAt: twoDaysAgo.toISOString(), value: 3 },
+    { metricId: 'headache', recordedAt: today.toISOString(), value: 1 },
+  ];
+  const optOut = resampleAndProcessData(entries, {
+    id: 'headache',
+    metricKind: 'score',
+    rangeStart: 0,
+    rangeEnd: 5,
+  }, 'Week', 'Max Load');
+  assert.deepEqual(optOut.map(({ value }) => value), [3, 1]);
+
+  const optIn = resampleAndProcessData(entries, {
+    id: 'headache',
+    metricKind: 'score',
+    rangeStart: 0,
+    rangeEnd: 5,
+    missingValuesAsZero: true,
+  }, 'Week', 'Max Load');
+  assert.equal(optIn.length, 8);
+  assert.equal(optIn.filter(({ value }) => value === 0).length, 6);
+  assert.equal(optIn.at(-1).value, 1);
+  assert.equal(optIn.find(({ value }) => value === 3)?.value, 3);
+});
+
+test('fills missing dates with reusable zero-date helper', () => {
+  const start = new Date(2026, 0, 1);
+  const end = new Date(2026, 0, 3);
+  const points = [{ date: new Date(2026, 0, 1), dateStr: '1 Jan', value: 4 }];
+  const filled = fillMissingDatesWithZero(points, start, end);
+  assert.deepEqual(filled.map(({ value }) => value), [4, 0, 0]);
 });
 
 test('bounds the All period to recorded dates and returns no points for an empty metric', () => {

@@ -112,7 +112,6 @@ const ui = {
   statsMetricSearch: document.querySelector('#statsMetricSearch'),
   statsMetricClear: document.querySelector('#statsMetricClear'),
   statsMetricSuggestions: document.querySelector('#statsMetricSuggestions'),
-  statsComparisonLabel: document.querySelector('#statsComparisonLabel'),
   statsComparisonPicker: document.querySelector('#statsComparisonPicker'),
   statsComparisonSelected: document.querySelector('#statsComparisonSelected'),
   statsComparisonSearch: document.querySelector('#statsComparisonSearch'),
@@ -132,6 +131,8 @@ const ui = {
   metricUnitField: document.querySelector('#metricUnitField'),
   metricType: document.querySelector('#metricType'),
   metricTypeField: document.querySelector('#metricTypeField'),
+  missingValuesAsZeroField: document.querySelector('#missingValuesAsZeroField'),
+  missingValuesAsZero: document.querySelector('#missingValuesAsZero'),
   metricKind: document.querySelector('#metricKind'),
   strengthMeasureField: document.querySelector('#strengthMeasureField'),
   strengthMeasure: document.querySelector('#strengthMeasure'),
@@ -908,7 +909,7 @@ async function renderHome() {
     const sparkSvg = renderSparkline(sparkValues, 'var(--primary)', {
       kind: metric.metricKind || metric.unitType || 'quantitative',
       higherIsBetter: metric.higherIsBetter !== false,
-      rangeStart: metric.rangeStart,
+      rangeStart: metric.missingValuesAsZero ? 0 : metric.rangeStart,
       rangeEnd: metric.rangeEnd,
     });
 
@@ -1360,7 +1361,6 @@ async function renderStats() {
     }
     if (!comparisonCandidates.length) statsComparisonPickerOpen = false;
     const comparisonMetric = comparisonCandidates.find((metric) => metric.id === statsComparisonMetricId);
-    ui.statsComparisonLabel.classList.toggle('hidden', comparisonCandidates.length === 0);
     ui.statsComparisonPicker.classList.toggle('hidden', comparisonCandidates.length === 0);
     renderMetricPicker({
       selectedContainer: ui.statsComparisonSelected,
@@ -1372,6 +1372,7 @@ async function renderStats() {
       categories,
       selectedMetric: comparisonMetric,
       isOpen: statsComparisonPickerOpen,
+      placeholderText: 'Compare with',
     });
     if (comparisonMetric) {
       const clearOption = document.createElement('button');
@@ -1468,7 +1469,6 @@ async function renderStats() {
     statsComparisonSearchTerm = '';
     statsComparisonPickerOpen = false;
     ui.statsComparisonSearch.value = '';
-    ui.statsComparisonLabel.classList.add('hidden');
     ui.statsComparisonPicker.classList.add('hidden');
     ui.statsControls.classList.add('hidden');
     ui.statsChartContainer.classList.add('hidden');
@@ -1639,6 +1639,7 @@ async function renderSettings() {
         ui.metricUnit.value = selectedMetric.unitName || '';
         ui.metricType.value = selectedMetric.unitType || 'float';
         ui.metricKind.value = selectedMetric.metricKind || 'quantitative';
+        ui.missingValuesAsZero.checked = Boolean(selectedMetric.missingValuesAsZero);
         ui.strengthMeasure.value = selectedMetric.strengthMeasure || 'reps';
         ui.strengthLoadRole.value = selectedMetric.loadRole || '';
         const strengthUnit = selectedMetric.unitName || 'kg';
@@ -2681,6 +2682,7 @@ function syncStrengthFields() {
   const isStrength = ui.metricKind.value === 'strength_session';
   ui.metricTypeField.classList.toggle('hidden', isStrength);
   ui.metricUnitField.classList.toggle('hidden', isStrength);
+  ui.missingValuesAsZeroField.classList.toggle('hidden', isStrength);
   ui.strengthMeasureField.classList.toggle('hidden', !isStrength);
   ui.strengthLoadRoleField.classList.toggle('hidden', !isStrength);
   ui.strengthPrimaryField.classList.toggle('hidden', !isStrength);
@@ -2706,6 +2708,7 @@ function hideStrengthFields() {
   ui.strengthLoadRoleField.classList.add('hidden');
   ui.strengthUnitField.classList.add('hidden');
   ui.strengthPrimaryField.classList.add('hidden');
+  ui.missingValuesAsZeroField.classList.remove('hidden');
   // All call sites follow form.reset() (Kind back to Quantitative), so restore generic fields.
   ui.metricTypeField.classList.remove('hidden');
   ui.metricUnitField.classList.remove('hidden');
@@ -2769,6 +2772,7 @@ async function createMetricWithValidation(fields) {
       strengthMeasure: fields.metricKind === 'strength_session' ? (fields.strengthMeasure || 'reps') : null,
       loadRole: fields.metricKind === 'strength_session' ? (fields.loadRole || null) : null,
       strengthPrimary: fields.metricKind === 'strength_session' ? (fields.strengthPrimary || null) : null,
+      missingValuesAsZero: fields.missingValuesAsZero === true,
       higherIsBetter: true,
       isArchived: false,
     });
@@ -2796,6 +2800,9 @@ ui.metricForm.addEventListener('submit', async (event) => {
       strengthMeasure: ui.strengthMeasure.value,
       loadRole: ui.strengthLoadRole.value,
       strengthPrimary: ui.strengthPrimary.value,
+      missingValuesAsZero: ui.metricKind.value === 'strength_session'
+        ? false
+        : ui.missingValuesAsZero.checked,
     });
     if (!created) return;
     window.alert('Metric created!');
@@ -2830,6 +2837,9 @@ ui.metricForm.addEventListener('submit', async (event) => {
       strengthMeasure: ui.metricKind.value === 'strength_session' ? ui.strengthMeasure.value : null,
       loadRole: ui.metricKind.value === 'strength_session' ? (ui.strengthLoadRole.value || null) : null,
       strengthPrimary: ui.metricKind.value === 'strength_session' ? (ui.strengthPrimary.value || null) : null,
+      missingValuesAsZero: ui.metricKind.value === 'strength_session'
+        ? false
+        : ui.missingValuesAsZero.checked,
     };
     try {
       const metric = metrics.find((item) => item.id === metricId);

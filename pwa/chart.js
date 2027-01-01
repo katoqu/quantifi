@@ -28,6 +28,24 @@ function getNiceStep(value) {
   return closestFraction * magnitude;
 }
 
+export function isSparseChartData(data, sparseGapDays = 14) {
+  if (!Array.isArray(data) || data.length < 2) return false;
+  const calendarDay = (date) => Date.UTC(
+    date.getFullYear(),
+    date.getMonth(),
+    date.getDate()
+  );
+  const intervals = data.slice(1).map((point, index) => (
+    (calendarDay(point.date) - calendarDay(data[index].date)) / 86_400_000
+  )).filter((days) => Number.isFinite(days) && days > 0).sort((a, b) => a - b);
+  if (!intervals.length) return false;
+  const middle = Math.floor(intervals.length / 2);
+  const median = intervals.length % 2
+    ? intervals[middle]
+    : (intervals[middle - 1] + intervals[middle]) / 2;
+  return median >= sparseGapDays;
+}
+
 function formatAxisTick(value, step) {
   const [coefficient, exponentText = '0'] = String(step).split('e');
   const exponent = Number(exponentText);
@@ -319,7 +337,9 @@ export function generateSvgChart(data, metric) {
 
   const isScore = metric.metricKind === 'score' || metric.unitType === 'integer_range';
   if (isScore) {
-    const start = metric.rangeStart ?? 1;
+    const start = metric.missingValuesAsZero
+      ? 0
+      : (metric.rangeStart ?? 1);
     const end = metric.rangeEnd ?? 5;
     minVal = Math.min(minVal, start);
     maxVal = Math.max(maxVal, end);
@@ -383,6 +403,7 @@ export function generateSvgChart(data, metric) {
 
   const avgVal = values.reduce((s, v) => s + v, 0) / values.length;
   const yBaseline = getY(avgVal);
+  const sparseData = isSparseChartData(data);
 
   let yGridHtml = '';
   for (const val of yTickValues) {
@@ -417,17 +438,30 @@ export function generateSvgChart(data, metric) {
       ? Math.max(2, Math.min(24, Math.floor(nearestSpacing * 0.7)))
       : 12;
     chartElements = data.map((d, index) => {
-      const x = xPositions[index] - barWidth / 2;
+      const x = xPositions[index];
       const y = getY(d.value);
-      const barHeight = yMax - y;
       const color = isScore ? 'var(--primary, #3b82f6)' : 'rgba(59, 130, 246, 0.8)';
       const label = pointLabel(d);
+      if (isScore && sparseData) {
+        const stem = `<line x1="${x}" y1="${yMax}" x2="${x}" y2="${y}" stroke="${color}" stroke-width="3" opacity="0.75" />`;
+        const markerRadius = index === data.length - 1 ? 6 : 5;
+        return `<g class="chart-point" tabindex="0" role="img" aria-label="${escapeSvgText(label)}">
+          ${stem}
+          <circle class="chart-mark" cx="${x}" cy="${y}" r="${markerRadius}" fill="${color}" stroke="white" stroke-width="2">
+            <title>${escapeSvgText(label)}</title>
+          </circle>
+          <circle class="chart-point-hit-area" cx="${x}" cy="${y}" r="12" />
+          ${renderTooltip(d, x, y)}
+        </g>`;
+      }
+      const xRect = x - barWidth / 2;
+      const barHeight = yMax - y;
       return `<g class="chart-point" tabindex="0" role="img" aria-label="${escapeSvgText(label)}">
-        <rect class="chart-mark" x="${x}" y="${y}" width="${barWidth}" height="${barHeight}" fill="${color}" rx="2" opacity="0.85">
+        <rect class="chart-mark" x="${xRect}" y="${y}" width="${barWidth}" height="${barHeight}" fill="${color}" rx="2" opacity="0.85">
           <title>${escapeSvgText(label)}</title>
         </rect>
-        <circle class="chart-point-hit-area" cx="${xPositions[index]}" cy="${y}" r="12" />
-        ${renderTooltip(d, xPositions[index], y)}
+        <circle class="chart-point-hit-area" cx="${x}" cy="${y}" r="12" />
+        ${renderTooltip(d, x, y)}
       </g>`;
     }).join('');
   } else {
@@ -474,14 +508,15 @@ export function generateSvgChart(data, metric) {
     });
 
     chartElements = `
-      ${hasSolidSegments ? `<path d="${pathD}" fill="none" stroke="var(--primary, #3b82f6)" stroke-width="3" />` : ''}
-      ${gapPathDs.map((gapPath) => `<path d="${gapPath}" fill="none" stroke="var(--primary, #3b82f6)" stroke-width="3" stroke-dasharray="4,4" opacity="0.75" />`).join('')}
-      ${data.map((d) => {
+      ${sparseData ? '' : `${hasSolidSegments ? `<path d="${pathD}" fill="none" stroke="var(--primary, #3b82f6)" stroke-width="4" />` : ''}
+      ${gapPathDs.map((gapPath) => `<path d="${gapPath}" fill="none" stroke="var(--primary, #3b82f6)" stroke-width="4" stroke-dasharray="4,4" opacity="0.75" />`).join('')}`}
+      ${data.map((d, index) => {
         const x = getX(d.date);
         const y = getY(d.value);
         const label = pointLabel(d);
         return `<g class="chart-point" tabindex="0" role="img" aria-label="${escapeSvgText(label)}">
-          <circle class="chart-mark" cx="${x}" cy="${y}" r="4" fill="var(--primary, #3b82f6)" stroke="white" stroke-width="1">
+          ${sparseData ? `<line x1="${x}" y1="${yBaseline}" x2="${x}" y2="${y}" stroke="var(--primary, #3b82f6)" stroke-width="3" opacity="0.65" />` : ''}
+          <circle class="chart-mark" cx="${x}" cy="${y}" r="${index === data.length - 1 ? 6 : 5}" fill="var(--primary, #3b82f6)" stroke="white" stroke-width="2">
             <title>${escapeSvgText(label)}</title>
           </circle>
           <circle class="chart-point-hit-area" cx="${x}" cy="${y}" r="12" />
@@ -539,7 +574,7 @@ export function generateComparisonSvgChart(primaryData, primaryMetric, compariso
     let maxValue = Math.max(...values);
     const isScore = metric.metricKind === 'score' || metric.unitType === 'integer_range';
     if (isScore) {
-      minValue = Math.min(minValue, metric.rangeStart ?? 1);
+      minValue = Math.min(minValue, metric.missingValuesAsZero ? 0 : (metric.rangeStart ?? 1));
       maxValue = Math.max(maxValue, metric.rangeEnd ?? 5);
     } else {
       const range = maxValue - minValue;
@@ -623,13 +658,20 @@ export function generateComparisonSvgChart(primaryData, primaryMetric, compariso
       }
     });
 
-    const pathHtml = item.data.length > 1
+    const sparseData = isSparseChartData(item.data);
+    const pathHtml = !sparseData && item.data.length > 1
       ? `<path d="${solidPath}" fill="none" stroke="${item.color}" stroke-width="2.5" />${gapPaths.map((path) => `<path d="${path}" fill="none" stroke="${item.color}" stroke-width="2.5" stroke-dasharray="4,4" opacity="0.75" />`).join('')}`
       : '';
-    const pointsHtml = item.data.map((point) => {
+    const pointsHtml = item.data.map((point, index) => {
       const x = getX(point.date);
       const y = getY(point.value, axis);
       const label = pointLabel(item.metric, point);
+      const baselineValue = axis.min <= 0 ? 0 : axis.min;
+      const baselineY = sparseData ? getY(baselineValue, axis) : y;
+      const stemHtml = sparseData
+        ? `<line x1="${x}" y1="${baselineY}" x2="${x}" y2="${y}" stroke="${item.color}" stroke-width="3" opacity="0.65" />`
+        : '';
+      const radius = index === item.data.length - 1 ? 6 : 5;
       const tooltipWidth = Math.min(width - 16, Math.max(100, label.length * 6 + 18));
       const tooltipX = Math.max(
         tooltipWidth / 2 + 8,
@@ -637,7 +679,8 @@ export function generateComparisonSvgChart(primaryData, primaryMetric, compariso
       );
       const tooltipY = y > 58 ? y - 4 : y + 34;
       return `<g class="chart-point" tabindex="0" role="img" aria-label="${escapeSvgText(label)}">
-        <circle class="chart-mark" cx="${x}" cy="${y}" r="4" fill="${item.color}" stroke="white" stroke-width="1">
+        ${stemHtml}
+        <circle class="chart-mark" cx="${x}" cy="${y}" r="${radius}" fill="${item.color}" stroke="white" stroke-width="2">
           <title>${escapeSvgText(label)}</title>
         </circle>
         <circle class="chart-point-hit-area" cx="${x}" cy="${y}" r="12" />

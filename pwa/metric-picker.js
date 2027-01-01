@@ -13,6 +13,7 @@ export function renderMetricPicker({
   selectedMetric,
   isOpen,
   actions = [],
+  placeholderText = 'Choose a metric',
 }) {
   selectedContainer.replaceChildren();
   suggestionsContainer.replaceChildren();
@@ -36,7 +37,7 @@ export function renderMetricPicker({
     }
     choose.className = 'selected-metric-chip selected-metric-placeholder';
     choose.setAttribute('aria-label', 'Choose a metric');
-    choose.textContent = 'Choose a metric';
+    choose.textContent = placeholderText;
     selectedContainer.append(choose);
   }
   actions.forEach((action) => {

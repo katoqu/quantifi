@@ -480,6 +480,7 @@ export async function createMetric(payload) {
     rangeStart: payload.rangeStart ?? null,
     rangeEnd: payload.rangeEnd ?? null,
     higherIsBetter: payload.higherIsBetter ?? true,
+    missingValuesAsZero: Boolean(payload.missingValuesAsZero),
     isArchived: Boolean(payload.isArchived),
     categoryId: payload.categoryId || null,
     ...(nutrient ? { nutritionId: nutrient.id } : {}),
@@ -882,6 +883,7 @@ export async function importCsvText(csvText) {
           rangeStart: coerceNumber(row.Min),
           rangeEnd: coerceNumber(row.Max),
           higherIsBetter: row.HigherIsBetter === '' ? true : toBoolean(row.HigherIsBetter),
+          missingValuesAsZero: row.MissingValuesAsZero === '' ? false : toBoolean(row.MissingValuesAsZero),
           isArchived: toBoolean(row.Archived),
           categoryId: targetCategory?.id || null,
           ...(nutritionId ? { nutritionId } : {}),
@@ -916,6 +918,7 @@ export async function importCsvText(csvText) {
           rangeStart: coerceNumber(row.Min),
           rangeEnd: coerceNumber(row.Max),
           higherIsBetter: row.HigherIsBetter === '' ? true : toBoolean(row.HigherIsBetter),
+          missingValuesAsZero: row.MissingValuesAsZero === '' ? false : toBoolean(row.MissingValuesAsZero),
           isArchived: toBoolean(row.Archived),
           categoryId: targetCategory?.id || null,
           ...(nutritionId ? { nutritionId } : {}),
@@ -1091,7 +1094,7 @@ export async function exportDataAsCsv() {
   const metricMap = Object.fromEntries(metrics.map((metric) => [metric.id, metric]));
   const headers = [
     'RowType', 'Date', 'Category', 'Metric', 'Description', 'Archived', 'Value', 'Unit',
-    'Type', 'Kind', 'StrengthMeasure', 'Min', 'Max', 'HigherIsBetter', 'Target', 'LoadValue', 'Sets', 'Title',
+    'Type', 'Kind', 'StrengthMeasure', 'Min', 'Max', 'HigherIsBetter', 'MissingValuesAsZero', 'Target', 'LoadValue', 'Sets', 'Title',
     'Notes', 'EndDate', 'RecordId', 'MetricId', 'WorkoutSessionId', 'WorkoutPlanId', 'WorkoutData', 'NutritionData', 'NutritionId', 'TargetData', 'Aliases', 'RecipeData',
     ...BOOK_CSV_FIELDS,
   ];
@@ -1113,6 +1116,7 @@ export async function exportDataAsCsv() {
       Min: metric.rangeStart ?? '',
       Max: metric.rangeEnd ?? '',
       HigherIsBetter: metric.higherIsBetter ?? true,
+      MissingValuesAsZero: metric.missingValuesAsZero ?? false,
       RecordId: metric.id,
     })),
     ...entries.map((entry) => {
@@ -1133,6 +1137,7 @@ export async function exportDataAsCsv() {
         Min: metric.rangeStart ?? '',
         Max: metric.rangeEnd ?? '',
         HigherIsBetter: metric.higherIsBetter ?? true,
+        MissingValuesAsZero: metric.missingValuesAsZero ?? false,
         Target: entry.targetAction ?? '',
         LoadValue: entry.loadValue ?? entry.loadKg ?? '',
         Sets: JSON.stringify(entry.sets || []),
