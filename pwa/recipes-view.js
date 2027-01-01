@@ -119,7 +119,6 @@ export function mountRecipesView(root, { listRecipes, saveRecipe, deleteRecipe }
     const recipeCards = filteredRecipes.map((recipe) => {
       const actions = [
         `<button type="button" class="secondary compact-icon-button" data-copy-recipe="${escapeHtml(recipe.id)}" aria-label="Copy ${escapeHtml(recipe.name)} JSON" title="Copy recipe JSON">${icon('copy', 16)}</button>`,
-        `<button type="button" class="secondary compact-icon-button" data-edit-recipe="${escapeHtml(recipe.id)}" aria-label="Edit ${escapeHtml(recipe.name)}" title="Edit recipe">${icon('pencil', 16)}</button>`,
         `<button type="button" class="secondary compact-icon-button" data-delete-recipe="${escapeHtml(recipe.id)}" aria-label="Delete ${escapeHtml(recipe.name)}" title="Delete recipe">${icon('trash', 16)}</button>`,
       ].join('');
 
@@ -361,12 +360,6 @@ export function mountRecipesView(root, { listRecipes, saveRecipe, deleteRecipe }
             copyButton.title = 'Copy recipe JSON';
           }, 1200);
         }
-        return;
-      }
-      const editButton = event.target.closest('[data-edit-recipe]');
-      if (editButton) {
-        editingId = editButton.dataset.editRecipe;
-        renderEditor();
         return;
       }
       const deleteButton = event.target.closest('[data-delete-recipe]');
@@ -727,28 +720,45 @@ export function mountRecipesView(root, { listRecipes, saveRecipe, deleteRecipe }
     root.innerHTML = `
       ${renderBackButton('data-back-to-recipes')}
       <div class="panel workflow-card">
-        ${renderRecipeSectionHeading(recipe.name)}
-        ${recipe.description ? `<p>${escapeHtml(recipe.description)}</p>` : ''}
-        <div class="recipe-yield-controls">
-          <label>Yield / people<input id="recipeTargetYield" type="number" min="0.25" step="0.25" value="${escapeHtml(targetYield)}" /></label>
-          <button type="button" id="recipeResetYield" class="secondary">Reset</button>
-          <label class="recipe-exact-toggle"><input id="recipeShowExact" type="checkbox" ${showExact ? 'checked' : ''} />Show exact values</label>
-        </div>
-        ${recipe.tricks?.length ? `<p class="recipe-tip"><strong>Tricks:</strong> ${recipe.tricks.map(escapeHtml).join(' • ')}</p>` : ''}
+        ${renderRecipeSectionHeading(editingPart === 'title-yield' ? 'Edit details' : recipe.name, 'title-yield', 'Edit recipe details')}
+        ${editingPart === 'title-yield' ? renderTitleYieldEditorFull(recipe) : `
+          ${recipe.description ? `<p>${escapeHtml(recipe.description)}</p>` : ''}
+          <div class="recipe-yield-controls">
+            <label>Yield / people<input id="recipeTargetYield" type="number" min="0.25" step="0.25" value="${escapeHtml(targetYield)}" /></label>
+            <button type="button" id="recipeResetYield" class="secondary">Reset</button>
+            <label class="recipe-exact-toggle"><input id="recipeShowExact" type="checkbox" ${showExact ? 'checked' : ''} />Show exact values</label>
+          </div>
+          ${recipe.tricks?.length ? `<p class="recipe-tip"><strong>Tricks:</strong> ${recipe.tricks.map(escapeHtml).join(' • ')}</p>` : ''}
+        `}
       </div>
       <div class="recipe-cooking-layout">
         <section class="panel">
-          ${renderRecipeSectionHeading('Ingredients')}
-          ${ingredientRows || '<p class="muted-text">No ingredients.</p>'}
+          ${renderRecipeSectionHeading('Ingredients', 'ingredients', 'Edit ingredients')}
+          ${editingPart === 'ingredients' ? renderIngredientsEditor(recipe) : ingredientRows || '<p class="muted-text">No ingredients.</p>'}
         </section>
         <section class="panel">
-          ${renderRecipeSectionHeading('Steps')}
-          ${stepRows || '<p class="muted-text">No steps.</p>'}
+          ${renderRecipeSectionHeading('Steps', 'steps', 'Edit steps')}
+          ${editingPart === 'steps' ? renderStepsEditor(recipe) : stepRows || '<p class="muted-text">No steps.</p>'}
         </section>
       </div>
     `;
 
     root.querySelector('[data-back-to-recipes]').addEventListener('click', renderLibrary);
+    root.querySelectorAll('[data-edit-recipe-part]').forEach((button) => {
+      button.addEventListener('click', () => {
+        editingPart = button.dataset.editRecipePart;
+        renderCookingView();
+      });
+    });
+    root.querySelector('[data-cancel-recipe-part]')?.addEventListener('click', () => {
+      editingPart = null;
+      renderCookingView();
+    });
+    root.querySelectorAll('[data-save-recipe-part]').forEach((button) => {
+      button.addEventListener('click', async () => {
+        await saveRecipePart(button.dataset.saveRecipePart, recipe);
+      });
+    });
     root.querySelector('#recipeTargetYield')?.addEventListener('change', (event) => {
       const value = Number(event.target.value);
       if (!Number.isFinite(value) || value <= 0) return;
