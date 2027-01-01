@@ -494,6 +494,14 @@ button:hover { filter: brightness(0.98); }
   line-height: 1.4;
 }
 
+.action-card-details {
+  margin: 0;
+  color: var(--muted);
+  font-size: 0.78rem;
+  line-height: 1.45;
+  overflow-wrap: anywhere;
+}
+
 .action-card-meta {
   display: flex;
   flex-direction: column;
@@ -547,7 +555,7 @@ button:hover { filter: brightness(0.98); }
 .action-card--split-layout .action-card-header {
   flex-direction: column;
   align-items: stretch;
-  gap: 10px;
+  gap: 4px;
 }
 
 .action-card-title-row {
@@ -555,6 +563,29 @@ button:hover { filter: brightness(0.98); }
   align-items: center;
   gap: 10px;
   width: 100%;
+}
+
+.action-card-title-row--with-details {
+  align-items: flex-start;
+}
+
+.action-card-title-column {
+  display: flex;
+  flex: 1;
+  min-width: 0;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
+}
+
+.action-card-title-actions {
+  flex: 0 0 auto;
+  margin-left: auto;
+}
+
+.action-card-title-actions .action-card-actions {
+  display: flex;
+  gap: 6px;
 }
 
 .action-card-title-row .action-card-title-button {
@@ -574,7 +605,8 @@ button:hover { filter: brightness(0.98); }
 
 .action-card-split-left {
   display: flex;
-  flex-direction: column;
+  flex-direction: row;
+  flex-wrap: wrap;
   align-items: flex-start;
   gap: 4px;
   min-width: 0;

@@ -262,6 +262,36 @@ test('split layout: renders title row with icon and title', () => {
   assert.match(html, /data-open-recipe="123"/);
 });
 
+test('split layout: renders reusable details in the second row', () => {
+  const html = renderActionCard({
+    layout: 'split',
+    title: 'A Very Long Book Title',
+    details: ['Ursula K. Le Guin', 'Read', '★★★★★'],
+  });
+  assert.match(html, /action-card-details/);
+  assert.match(html, /A Very Long Book Title/);
+  assert.match(html, /Ursula K\. Le Guin/);
+  assert.match(html, /Read/);
+  assert.match(html, /★★★★★/);
+  assert.match(html, /aria-hidden="true"> · <\/span>/);
+});
+
+test('split layout: renders inline actions in the title row', () => {
+  const html = renderActionCard({
+    layout: 'split',
+    title: 'A Long Book Title',
+    details: ['An Author', 'Read', '★★★★★'],
+    tags: '<span class="recipe-tag">Fiction</span>',
+    actions: '<button>Edit</button><button>Delete</button>',
+    actionsPosition: 'inline',
+  });
+  assert.match(html, /action-card-title-actions/);
+  assert.match(html, /<button>Edit<\/button><button>Delete<\/button>/);
+  assert.doesNotMatch(html, /action-card-split-right/);
+  const titleRowMatch = html.match(/action-card-title-row[\s\S]*?action-card-title-actions/);
+  assert.ok(titleRowMatch, 'Inline actions should be in the title row');
+});
+
 test('split layout: renders split row with tags and actions', () => {
   const html = renderActionCard({
     layout: 'split',

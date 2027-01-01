@@ -30,6 +30,7 @@ const renderAttributes = (attributes = {}) => Object.entries(attributes)
  * @param {boolean} [options.titleAction.disabled] - Whether the action is disabled
  * @param {boolean} [options.titleAction.chevron] - Show chevron affordance (default: true)
  * @param {string} [options.subtitle] - Secondary text below title
+ * @param {string[]} [options.details] - Text segments rendered on a second metadata row
  * @param {string} [options.tags] - HTML string for tags (split layout, stacked in left column)
  * @param {object} [options.meta] - Right-aligned meta in header
  * @param {string} [options.meta.value] - Primary meta value
@@ -50,6 +51,7 @@ export function renderActionCard({
   title,
   titleAction,
   subtitle,
+  details = [],
   tags,
   meta,
   actions,
@@ -87,6 +89,9 @@ export function renderActionCard({
   const subtitleHtml = subtitle
     ? `<p class="action-card-subtitle">${escapeHtml(subtitle)}</p>`
     : '';
+  const detailsHtml = details.length
+    ? `<p class="action-card-details">${details.filter(Boolean).map(escapeHtml).join('<span aria-hidden="true"> · </span>')}</p>`
+    : '';
 
   const metaHtml = meta
     ? `<div class="action-card-meta">`
@@ -104,16 +109,18 @@ export function renderActionCard({
     const servingHtml = subtitle
       ? `<span class="action-card-title-serving">${escapeHtml(subtitle)}</span>`
       : '';
-
-    const titleRowHtml = `<div class="action-card-title-row">${titleWithIcon}${servingHtml}</div>`;
-
+    const inlineActionsHtml = actions && actionsPosition === 'inline'
+      ? `<div class="action-card-title-actions"><div class="action-card-actions">${actions}</div></div>`
+      : '';
+    const titleColumnHtml = `<div class="action-card-title-column">${titleWithIcon}${detailsHtml}${servingHtml}</div>`;
+    const titleRowHtml = `<div class="action-card-title-row action-card-title-row--with-details">${titleColumnHtml}${inlineActionsHtml}</div>`;
     const splitLeftHtml = tags
       ? `<div class="action-card-split-left">${tags}</div>`
       : '';
-    const splitRightHtml = actions
+    const splitRightHtml = actions && actionsPosition !== 'inline'
       ? `<div class="action-card-split-right"><div class="action-card-actions">${actions}</div></div>`
       : '';
-    const splitRowHtml = (tags || actions)
+    const splitRowHtml = (tags || (actions && actionsPosition !== 'inline'))
       ? `<div class="action-card-split-row">${splitLeftHtml}${splitRightHtml}</div>`
       : '';
 
@@ -141,6 +148,7 @@ export function renderActionCard({
       ${badgeHtml}
       ${titleHtml}
       ${subtitleHtml}
+      ${detailsHtml}
     </div>
     ${headerRightHtml}
   </div>
