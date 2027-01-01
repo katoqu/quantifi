@@ -75,7 +75,6 @@ export function mountNutritionView(root, {
 
   function setAddMode(mode) {
     element('nutritionImportSection')?.classList.toggle('hidden', mode !== 'import');
-    element('nutritionManualSection')?.classList.toggle('hidden', mode !== 'manual');
   }
 
   function formatDate(date) {
@@ -96,22 +95,6 @@ export function mountNutritionView(root, {
   }
 
   function initializeForms() {
-    const values = element('nutritionValueFields');
-    values.replaceChildren();
-    NUTRIENTS.forEach((nutrient) => {
-      const label = document.createElement('label');
-      label.textContent = `${nutrient.label} (${nutrient.unit})`;
-      const input = document.createElement('input');
-      input.id = `nutrition-${nutrient.id}`;
-      input.type = 'number';
-      input.min = '0';
-      input.step = nutrient.decimals ? 'any' : '1';
-      input.inputMode = 'decimal';
-      input.placeholder = 'Unknown';
-      input.autocomplete = 'off';
-      label.append(input);
-      values.append(label);
-    });
     const nutrientSelect = element('nutritionTargetNutrient');
     nutrientSelect.innerHTML = NUTRIENTS.map((nutrient) =>
       `<option value="${nutrient.id}">${nutrient.label} (${nutrient.unit})</option>`).join('');
@@ -203,10 +186,8 @@ export function mountNutritionView(root, {
   }
 
   initializeForms();
-  element('nutritionDate').value = localDateString();
 
   element('nutritionImportChip')?.addEventListener('click', () => { setSection('add'); setAddMode('import'); });
-  element('nutritionManualChip')?.addEventListener('click', () => { setSection('add'); setAddMode('manual'); });
   element('nutritionTargetsChip')?.addEventListener('click', () => setSection('targets'));
   element('nutritionAiPromptChip')?.addEventListener('click', () => {
     root.querySelector('[data-nutrition-prompt]').value = buildNutritionPrompt();
@@ -301,18 +282,6 @@ export function mountNutritionView(root, {
     });
     incrementUnsavedCount();
     resetTargetForm();
-    await onDataChanged();
-  });
-
-  element('nutritionDayForm').addEventListener('submit', async (event) => {
-    event.preventDefault();
-    const values = {};
-    NUTRIENTS.forEach((nutrient) => {
-      const input = element('nutritionValueFields').querySelector(`#nutrition-${nutrient.id}`);
-      values[nutrient.id] = input.value.trim() ? Number(input.value) : null;
-    });
-    await saveNutritionDay({ date: element('nutritionDate').value, values });
-    incrementUnsavedCount();
     await onDataChanged();
   });
 

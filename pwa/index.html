@@ -242,8 +242,7 @@
             <div class="panel home-create-panel">
               <div class="home-create-toolbar">
                 <div class="home-create-actions">
-                  <button id="nutritionImportChip" class="selected-metric-chip home-create-chip" type="button">Import nutrition values</button>
-                  <button id="nutritionManualChip" class="selected-metric-chip home-create-chip" type="button">Manual entry</button>
+                  <button id="nutritionImportChip" class="selected-metric-chip home-create-chip" type="button">Import values</button>
                   <button id="nutritionTargetsChip" class="selected-metric-chip home-create-chip" type="button">Targets</button>
                   <button id="nutritionAiPromptChip" class="selected-metric-chip home-create-chip" type="button">AI prompt</button>
                 </div>
@@ -295,20 +294,6 @@
               </div>
             </div>
 
-            <div id="nutritionManualSection" class="hidden" data-nutrition-add-mode="manual">
-              <h2 class="workflow-card-heading" id="nutritionEditorHeading">Add or edit a day</h2>
-              <form id="nutritionDayForm" class="nutrition-day-form">
-                <label>
-                  Date
-                  <input id="nutritionDate" type="date" required />
-                </label>
-                <div id="nutritionValueFields" class="nutrition-value-fields"></div>
-                <div class="nutrition-actions">
-                  <button type="submit" class="primary">Save daily nutrition</button>
-                  <button id="nutritionNewDayButton" type="button" class="secondary">Clear form</button>
-                </div>
-              </form>
-            </div>
           </div>
 
           <div id="nutritionTargetsSection" class="panel nutrition-section hidden" data-nutrition-section="targets">
@@ -364,7 +349,7 @@
           <dialog class="workout-prompt-dialog" data-nutrition-prompt-dialog aria-labelledby="nutritionPromptHeading">
             <div class="workout-prompt-dialog-content">
               <h2 id="nutritionPromptHeading" class="workflow-card-heading">Prompt for your LLM</h2>
-              <p class="muted-text">Copy this prompt into a new LLM chat and follow its instructions. Paste the JSON array it returns into "Import nutrition values".</p>
+              <p class="muted-text">Copy this prompt into a new LLM chat and follow its instructions. Paste the JSON array it returns into "Import values".</p>
               <textarea data-nutrition-prompt readonly rows="22" aria-label="Nutrition tracking prompt"></textarea>
               <div class="workout-exercise-actions">
                 <button type="button" class="primary" data-nutrition-prompt-copy>Copy prompt</button>

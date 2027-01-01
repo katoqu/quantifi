@@ -171,7 +171,6 @@ const ui = {
   cancelCategory: document.querySelector('#cancelCategory'),
   changeList: document.querySelector('#changeList'),
   workoutApp: document.querySelector('#workoutApp'),
-  nutritionDate: document.querySelector('#nutritionDate'),
   statsSummary: document.querySelector('#statsSummary'),
   entryForm: document.querySelector('#entryForm'),
   changeForm: document.querySelector('#changeForm'),
@@ -574,7 +573,6 @@ async function initializeDatabase() {
     window.alert(`Nutrition setup failed: ${error.message}`);
   }
   nutritionView.initializeForms();
-  ui.nutritionDate.value = localDateString();
   resetEntryFormDateTime();
   resetChangeFormDateTime();
   backupController.updateBanner();
@@ -3342,7 +3340,7 @@ ui.metricGrid.addEventListener('click', async (event) => {
       if (nutritionTab) {
         nutritionTab.click();
         nutritionView.setSection('add');
-        nutritionView.setAddMode('manual');
+        nutritionView.setAddMode('import');
       }
     } else if (action === 'stats') {
       activeFilters.stats = 'Recent';
